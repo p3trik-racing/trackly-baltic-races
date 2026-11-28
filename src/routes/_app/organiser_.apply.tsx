@@ -57,7 +57,7 @@ function ApplyPage() {
     const { data, error } = await supabase.from("organiser_applications").insert({
       user_id: user.id, full_name: f.full_name.trim(), email: f.email.trim(), phone: f.phone.trim(),
       organiser_type: f.organiser_type, company: f.company || null, registration_no: f.registration_no || null,
-      country: f.country, city: f.city || null, venues: f.venues, event_types: f.event_types,
+      country: COUNTRIES[0].value, city: f.city || null, venues: f.venues, event_types: f.event_types,
       events_per_year: f.events_per_year || null, website: f.website || null, socials: f.socials || null,
       experience: f.experience || null, message: f.message || null,
     }).select("id").single();
@@ -103,11 +103,6 @@ function ApplyPage() {
         </F>
         <F label={t("apply.company")}><input className="input-field" value={f.company} onChange={(e) => set("company", e.target.value)} /></F>
         <F label={t("apply.regNo")}><input className="input-field" value={f.registration_no} onChange={(e) => set("registration_no", e.target.value)} /></F>
-        <F label={t("apply.country") + " *"}>
-          <select className="input-field" value={f.country} onChange={(e) => set("country", e.target.value)}>
-            {COUNTRIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-          </select>
-        </F>
         <F label={t("apply.city")}><input className="input-field" value={f.city} onChange={(e) => set("city", e.target.value)} /></F>
         <F label={t("apply.venues") + " *"}><input className="input-field" value={f.venues} onChange={(e) => set("venues", e.target.value)} /></F>
         <F label={t("apply.eventTypes") + " *"}>

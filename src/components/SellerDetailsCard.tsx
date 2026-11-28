@@ -24,7 +24,7 @@ export function SellerDetailsCard() {
   useEffect(() => {
     if (!user) return;
     supabase.from("organiser_tax_details").select("*").eq("user_id", user.id).maybeSingle().then(({ data }) => {
-      if (data) setF({ ...empty, ...data, vat_no: data.vat_no ?? "", date_of_birth: data.date_of_birth ?? "" });
+      if (data) setF({ ...empty, ...data, country: "LV", vat_no: data.vat_no ?? "", date_of_birth: data.date_of_birth ?? "" });
     });
   }, [user]);
 
@@ -40,7 +40,7 @@ export function SellerDetailsCard() {
     setSaving(true);
     const { error } = await supabase.from("organiser_tax_details").upsert({
       user_id: user.id, seller_type: f.seller_type, legal_name: f.legal_name.trim(), address_line: f.address_line.trim(),
-      city: f.city.trim(), postcode: f.postcode.trim(), country: f.country.trim().toUpperCase(), tax_id_or_reg_no: f.tax_id_or_reg_no.trim(),
+      city: f.city.trim(), postcode: f.postcode.trim(), country: "LV", tax_id_or_reg_no: f.tax_id_or_reg_no.trim(),
       vat_no: f.vat_no.trim() || null, iban: f.iban.replace(/\s+/g, "").toUpperCase(), date_of_birth: isInd ? f.date_of_birth : null,
       updated_at: new Date().toISOString(),
     });
@@ -75,7 +75,6 @@ export function SellerDetailsCard() {
         {field("city", t("seller.city"))}
         {field("postcode", t("seller.postcode"))}
       </div>
-      {field("country", t("seller.country"))}
       {field("tax_id_or_reg_no", t("seller.taxId"))}
       {field("vat_no", t("seller.vat"))}
       {field("iban", t("seller.iban"))}

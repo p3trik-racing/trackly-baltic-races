@@ -88,7 +88,7 @@ function PostEventPage() {
         date: data.date ?? "",
         time: data.time ? String(data.time).slice(0, 5) : "",
         duration: data.duration ?? DURATIONS[0],
-        country: data.country ?? COUNTRIES[0].value,
+        country: COUNTRIES[0].value,
         city: data.city ?? "",
         location_name: data.location_name ?? "",
         location_lat: data.location_lat != null ? String(data.location_lat) : "",
@@ -131,7 +131,6 @@ function PostEventPage() {
   }, [placeQuery]);
 
   function pickPlace(p: Place) {
-    const country = COUNTRY_BY_CODE[p.countrycode];
     const label = p.name || p.street;
     pickedLabel.current = label;
     setPlaceQuery(label);
@@ -141,7 +140,7 @@ function PostEventPage() {
       ...f,
       location_name: label,
       city: p.city || f.city,
-      country: country ?? f.country,
+      country: COUNTRIES[0].value,
       location_lat: String(p.lat),
       location_lng: String(p.lng),
     }));
@@ -208,7 +207,7 @@ function PostEventPage() {
       date: form.date,
       time: form.time || null,
       duration: form.duration,
-      country: form.country,
+      country: COUNTRIES[0].value,
       city: form.city || null,
       location_name: form.location_name || null,
       location_lat: form.location_lat ? Number(form.location_lat) : null,
@@ -288,12 +287,6 @@ function PostEventPage() {
         <Field label={t("organiser.post.duration")}>
           <select className="input-field" value={form.duration} onChange={(e) => setField("duration", e.target.value)}>
             {DURATIONS.map((d) => <option key={d} value={d}>{DURATION_KEYS[d] ? t(DURATION_KEYS[d]) : d}</option>)}
-          </select>
-        </Field>
-
-        <Field label={t("organiser.post.country")}>
-          <select className="input-field" value={form.country} onChange={(e) => setField("country", e.target.value)}>
-            {COUNTRIES.map((c) => <option key={c.value} value={c.value}>{countryName(t, c.value)}</option>)}
           </select>
         </Field>
 
