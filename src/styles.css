@@ -8,6 +8,30 @@ body {
   color: var(--foreground);
 }
 
+body {
+  padding-top: env(safe-area-inset-top);
+}
+
+.sticky.top-0 {
+  top: env(safe-area-inset-top);
+}
+
+.fixed:is(.top-0, .inset-0, .inset-y-0) {
+  padding-top: calc(var(--safe-area-padding-top, 0px) + env(safe-area-inset-top));
+
+  &.p-4 {
+    --safe-area-padding-top: calc(var(--spacing) * 4);
+  }
+
+  &.p-6 {
+    --safe-area-padding-top: calc(var(--spacing) * 6);
+  }
+
+  > .absolute.top-4 {
+    top: calc(var(--spacing) * 4 + env(safe-area-inset-top));
+  }
+}
+
 
 @custom-variant dark (&:is(.dark *));
 
