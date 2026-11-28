@@ -70,8 +70,8 @@ function PostEventPage() {
     location_name: "",
     location_lat: "" as string,
     location_lng: "" as string,
-    capacity: 20,
-    price: 0,
+    capacity: "20",
+    price: "",
     deposit: "",
     format: "",
     requirements: [] as string[],
@@ -93,8 +93,8 @@ function PostEventPage() {
         location_name: data.location_name ?? "",
         location_lat: data.location_lat != null ? String(data.location_lat) : "",
         location_lng: data.location_lng != null ? String(data.location_lng) : "",
-        capacity: data.capacity ?? 0,
-        price: Number(data.price ?? 0),
+        capacity: String(data.capacity ?? ""),
+        price: data.price != null && Number(data.price) > 0 ? String(data.price) : "",
         deposit: data.deposit != null ? String(data.deposit) : "",
         format: data.format ?? "",
         requirements: data.requirements ?? [],
@@ -333,19 +333,17 @@ function PostEventPage() {
 
         <div className="grid grid-cols-2 gap-3">
           <Field label={t("organiser.post.capacity")}>
-            <input className="input-field" type="number" min={0} value={form.capacity}
-              onFocus={(e) => e.target.select()}
-              onChange={(e) => setField("capacity", Number(e.target.value))} />
+            <input className="input-field" type="number" min={0} inputMode="numeric" value={form.capacity}
+              onChange={(e) => setField("capacity", e.target.value)} />
           </Field>
           <Field label={t("organiser.post.price")}>
-            <input className="input-field" type="number" min={0} step="0.01" value={form.price}
-              onFocus={(e) => e.target.select()}
-              onChange={(e) => setField("price", Number(e.target.value))} />
+            <input className="input-field" type="number" min={0} step="0.01" inputMode="decimal" placeholder="0" value={form.price}
+              onChange={(e) => setField("price", e.target.value)} />
           </Field>
         </div>
 
         <Field label={t("organiser.post.deposit")}>
-          <input className="input-field" type="number" min={0} step="0.01" value={form.deposit}
+          <input className="input-field" type="number" min={0} step="0.01" inputMode="decimal" value={form.deposit}
             onChange={(e) => setField("deposit", e.target.value)} />
         </Field>
         <Field label={t("organiser.post.format")}>
