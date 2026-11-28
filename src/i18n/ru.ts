@@ -272,6 +272,7 @@ export const ru: Partial<Record<keyof typeof en, string>> = {
   "organiser.post.capacity": "Вместимость",
   "organiser.post.price": "Цена за место (€)",
   "organiser.post.deposit": "Депозит за место (€, необязательно)",
+  "organiser.post.priceLocked": "Цену и депозит нельзя менять после первой брони. Сначала отмените брони или создайте новое событие.",
   "organiser.post.format": "Формат (например: заезды на время · 20-минутные сессии)",
   "organiser.post.requirements": "Требования",
   "organiser.post.addRequirement": "+ Добавить требование",

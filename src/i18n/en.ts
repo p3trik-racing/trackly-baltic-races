@@ -301,6 +301,7 @@ export const en = {
   "organiser.post.capacity": "Capacity",
   "organiser.post.price": "Price per spot (€)",
   "organiser.post.deposit": "Deposit per spot (€, optional)",
+  "organiser.post.priceLocked": "Price and deposit can't be changed once someone has booked. Cancel the bookings first, or create a new event.",
   "organiser.post.format": "Format (e.g. timed laps · 20-minute sessions)",
   "organiser.post.requirements": "Requirements",
   "organiser.post.addRequirement": "+ Add requirement",

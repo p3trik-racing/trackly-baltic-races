@@ -46,6 +46,7 @@ function PostEventPage() {
   const { isAdmin } = useOrganiserGuard(t("organiser.notAllowed"));
   const { edit: editId } = Route.useSearch();
   const [submitting, setSubmitting] = useState(false);
+  const [priceLocked, setPriceLocked] = useState(false);
   const [waiver, setWaiver] = useState(false);
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [coverPreview, setCoverPreview] = useState<string | null>(null);
@@ -102,6 +103,10 @@ function PostEventPage() {
       setPlaceQuery(data.location_name ?? "");
       setExistingCover(data.cover_image_url);
       if (data.status === "live") setWaiver(true);
+      supabase.rpc("get_event_booked_counts", { event_ids: [editId] }).then(({ data: counts }) => {
+        const r = (counts ?? [])[0];
+        setPriceLocked(r ? Number(r.confirmed) + Number(r.held) > 0 : false);
+      });
     });
   }, [editId]);
 
@@ -233,6 +238,7 @@ function PostEventPage() {
           action: { label: t("seller.open"), onClick: () => { window.location.href = "/organiser#seller-details"; } },
         });
       }
+      if (error.message?.includes("PRICE_LOCKED")) return toast.error(t("organiser.post.priceLocked"));
       return toast.error(error.message);
     }
     const savedId = (saved as any)?.id ?? editId;
@@ -337,15 +343,16 @@ function PostEventPage() {
               onChange={(e) => setField("capacity", e.target.value)} />
           </Field>
           <Field label={t("organiser.post.price")}>
-            <input className="input-field" type="number" min={0} step="0.01" inputMode="decimal" placeholder="0" value={form.price}
-              onChange={(e) => setField("price", e.target.value)} />
+            <input className={`input-field ${priceLocked ? "opacity-60" : ""}`} type="number" min={0} step="0.01" inputMode="decimal" placeholder="0" value={form.price}
+              disabled={priceLocked} onChange={(e) => setField("price", e.target.value)} />
           </Field>
         </div>
 
         <Field label={t("organiser.post.deposit")}>
-          <input className="input-field" type="number" min={0} step="0.01" inputMode="decimal" value={form.deposit}
-            onChange={(e) => setField("deposit", e.target.value)} />
+          <input className={`input-field ${priceLocked ? "opacity-60" : ""}`} type="number" min={0} step="0.01" inputMode="decimal" value={form.deposit}
+            disabled={priceLocked} onChange={(e) => setField("deposit", e.target.value)} />
         </Field>
+        {priceLocked && <p className="-mt-2 text-xs text-muted-foreground">{t("organiser.post.priceLocked")}</p>}
         <Field label={t("organiser.post.format")}>
           <input className="input-field" type="text" value={form.format}
             onChange={(e) => setField("format", e.target.value)} />

@@ -272,6 +272,7 @@ export const lv: Partial<Record<keyof typeof en, string>> = {
   "organiser.post.capacity": "Vietu skaits",
   "organiser.post.price": "Cena par vietu (€)",
   "organiser.post.deposit": "Depozīts par vietu (€, nav obligāti)",
+  "organiser.post.priceLocked": "Cenu un depozītu nevar mainīt, kad kāds jau ir rezervējis. Vispirms atcel rezervācijas vai izveido jaunu pasākumu.",
   "organiser.post.format": "Formāts (piem., laika braucieni · 20 minūšu sesijas)",
   "organiser.post.requirements": "Prasības",
   "organiser.post.addRequirement": "+ Pievienot prasību",
