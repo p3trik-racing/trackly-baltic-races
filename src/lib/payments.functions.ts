@@ -11,7 +11,7 @@ async function wrap<T>(fn: () => Promise<T>): Promise<{ ok: true; data: T } | { 
 }
 
 export const createConnectAccountLink = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ accessToken: tok, country: z.enum(["LV", "EE", "LT"]).default("LV") }).parse(d))
+  .inputValidator((d) => z.object({ accessToken: tok, country: z.enum(["LV"]).default("LV") }).parse(d))
   .handler(({ data }) => wrap(async () => { const m = await s(); const u = await m.requireUser(data.accessToken); return m.connectAccountLink(u.id, u.email, data.country); }));
 
 export const refreshConnectStatus = createServerFn({ method: "POST" })

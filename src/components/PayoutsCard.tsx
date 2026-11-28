@@ -22,7 +22,6 @@ export function useConnectStatus() {
 
 export function PayoutsCard({ status }: { status: Status | null }) {
   const { t } = useLang();
-  const [country, setCountry] = useState<"LV" | "EE" | "LT">("LV");
   const [busy, setBusy] = useState(false);
   const ready = !!status?.payouts && !!status?.details;
 
@@ -31,7 +30,7 @@ export function PayoutsCard({ status }: { status: Status | null }) {
     const token = await accessToken();
     if (!token) { setBusy(false); return; }
     const r = fn === "setup"
-      ? await createConnectAccountLink({ data: { accessToken: token, country } })
+      ? await createConnectAccountLink({ data: { accessToken: token, country: "LV" } })
       : await createConnectDashboardLink({ data: { accessToken: token } });
     setBusy(false);
     if (!r.ok) return toast.error(r.error);
@@ -53,14 +52,6 @@ export function PayoutsCard({ status }: { status: Status | null }) {
       {status && !ready && (
         <>
           <p className="text-xs text-muted-foreground">{status.connected ? t("payouts.incompleteHint") : t("payouts.hint")}</p>
-          {!status.connected && (
-            <div className="flex gap-2">
-              {(["LV", "EE", "LT"] as const).map((c) => (
-                <button key={c} onClick={() => setCountry(c)} className="h-8 px-3 rounded-full border text-xs"
-                  style={country === c ? { borderColor: "var(--accent)", color: "var(--accent)" } : { borderColor: "var(--border)" }}>{t(`payouts.country.${c}` as any)}</button>
-              ))}
-            </div>
-          )}
           <button disabled={busy} onClick={() => go("setup")} className="w-full h-11 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2"
             style={{ backgroundColor: "var(--accent)", color: "var(--accent-foreground)" }}>
             {busy && <Loader2 size={14} className="animate-spin" />}{status.connected ? t("payouts.finish") : t("payouts.setup")}
