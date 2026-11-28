@@ -12,6 +12,19 @@ body {
   padding-top: env(safe-area-inset-top);
 }
 
+/* Opaque strip that always covers the iOS status bar while scrolling */
+body::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: env(safe-area-inset-top);
+  background: var(--background);
+  z-index: 9999;
+  pointer-events: none;
+}
+
 .sticky.top-0 {
   top: env(safe-area-inset-top);
 }
@@ -190,6 +203,26 @@ body {
   color: var(--foreground);
   font-size: 15px;
   outline: none;
+}
+
+/* iOS Safari: keep native date/time inputs inside their container */
+input.input-field[type="date"],
+input.input-field[type="time"],
+input.input-field[type="datetime-local"] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  display: block;
+}
+
+input.input-field[type="date"]::-webkit-date-and-time-value,
+input.input-field[type="time"]::-webkit-date-and-time-value,
+input.input-field[type="datetime-local"]::-webkit-date-and-time-value {
+  text-align: left;
+  margin: 0;
 }
 
 .gradient-overlay {
