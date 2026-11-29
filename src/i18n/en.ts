@@ -914,6 +914,15 @@ export const en = {
   "seller.missing": "Please fill in all required fields",
   "seller.required": "Add your seller details before publishing an event.",
   "seller.open": "Open form",
+  "book.orPayByCard": "or pay by card",
+  "book.securePayment": "Secure payment by Stripe. Trackly never sees your card details.",
+  "receipt.title": "Payment receipt",
+  "receipt.eventPrice": "Event price × {count}",
+  "receipt.fee": "Booking fee",
+  "receipt.totalPaid": "Total paid",
+  "receipt.paidOn": "Paid on",
+  "receipt.sentTo": "A confirmation was sent to {email}",
+  "receipt.refunded": "Refunded",
 } as const;
 
 export type TranslationKey = keyof typeof en;

@@ -21,9 +21,13 @@ export function QrPass({ bookingId, code, checkedInAt, url: customUrl }: { booki
           {t("checkin.checkedInAt", { time: new Date(checkedInAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) })}
         </p>
       ) : null}
+      {!src ? (
+        <div className="mx-auto rounded-xl bg-muted animate-pulse" style={{ width: 264, height: 264 }} />
+      ) : (
       <div className="mx-auto rounded-xl p-2" style={{ background: "#FFFFFF", width: 264, height: 264 }}>
         {src && <img src={src} alt="QR" width={248} height={248} style={{ width: 248, height: 248, imageRendering: "pixelated" }} />}
       </div>
+      )}
       <p className="font-mono text-2xl font-semibold tracking-widest">{t("checkin.code", { code: code.toUpperCase() })}</p>
       <p className="text-xs text-muted-foreground">{t("checkin.hint")}</p>
     </div>

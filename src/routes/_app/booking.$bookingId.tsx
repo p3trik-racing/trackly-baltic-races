@@ -32,7 +32,7 @@ function ConfirmationPage() {
   useEffect(() => {
     supabase
       .from("bookings")
-      .select("id,event_id,user_id,attendee_name,attendee_email,attendee_phone,ticket_count,total_price,organiser_payout,platform_fee,status,waiver_accepted,created_at,check_in_code,checked_in_at, events(id,title,date,time,city,status,organiser_name,price,deposit)")
+      .select("id,event_id,user_id,attendee_name,attendee_email,attendee_phone,ticket_count,total_price,organiser_payout,platform_fee,status,waiver_accepted,created_at,check_in_code,checked_in_at,stripe_refund_id, events(id,title,date,time,city,status,organiser_name,price,deposit)")
       .eq("id", bookingId)
       .maybeSingle()
       .then(({ data }) => setBooking(data));
@@ -87,6 +87,23 @@ function ConfirmationPage() {
 
       {booking.status === "confirmed" && booking.check_in_code && (
         <QrPass bookingId={booking.id} code={booking.check_in_code} checkedInAt={booking.checked_in_at} />
+      )}
+
+      {Number(booking.total_price ?? 0) > 0 && (
+        <div className="bg-card border border-border rounded-2xl p-5 text-left space-y-2 text-sm">
+          <div className="flex items-center justify-between">
+            <p className="font-medium">{t("receipt.title")}</p>
+            {booking.stripe_refund_id && (
+              <span className="text-xs px-2 py-0.5 rounded-full border border-border text-muted-foreground">{t("receipt.refunded")}</span>
+            )}
+          </div>
+          <div className="flex justify-between"><span>{t("receipt.eventPrice", { count: booking.ticket_count ?? 1 })}</span><span>€{(Number(booking.total_price) - Number(booking.platform_fee ?? 0)).toFixed(2)}</span></div>
+          <div className="flex justify-between text-muted-foreground"><span>{t("receipt.fee")}</span><span>€{Number(booking.platform_fee ?? 0).toFixed(2)}</span></div>
+          <div className="flex justify-between font-semibold border-t border-border pt-2"><span>{t("receipt.totalPaid")}</span><span>€{Number(booking.total_price).toFixed(2)}</span></div>
+          <div className="flex justify-between text-muted-foreground"><span>{t("receipt.paidOn")}</span><span>{formatDate(booking.created_at, lang, "medium")} {new Date(booking.created_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</span></div>
+          <div className="flex justify-between text-muted-foreground"><span>{t("booking.reference")}</span><span className="font-mono">{booking.id.slice(0, 8).toUpperCase()}</span></div>
+          {booking.attendee_email && <p className="text-xs text-muted-foreground pt-1">{t("receipt.sentTo", { email: booking.attendee_email })}</p>}
+        </div>
       )}
 
       <div className="bg-card border border-border rounded-2xl p-5 text-left space-y-3">

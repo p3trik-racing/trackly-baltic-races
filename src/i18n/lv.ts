@@ -866,4 +866,13 @@ export const lv: Partial<Record<keyof typeof en, string>> = {
   "seller.missing": "Aizpildi visus obligātos laukus",
   "seller.required": "Pirms pasākuma publicēšanas pievieno pārdevēja datus.",
   "seller.open": "Atvērt formu",
+  "book.orPayByCard": "vai maksā ar karti",
+  "book.securePayment": "Droša apmaksa ar Stripe. Trackly nekad neredz tavas kartes datus.",
+  "receipt.title": "Maksājuma kvīts",
+  "receipt.eventPrice": "Pasākuma cena × {count}",
+  "receipt.fee": "Rezervācijas maksa",
+  "receipt.totalPaid": "Kopā samaksāts",
+  "receipt.paidOn": "Apmaksāts",
+  "receipt.sentTo": "Apstiprinājums nosūtīts uz {email}",
+  "receipt.refunded": "Atmaksāts",
 };

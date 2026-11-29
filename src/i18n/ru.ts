@@ -866,4 +866,13 @@ export const ru: Partial<Record<keyof typeof en, string>> = {
   "seller.missing": "Заполните все обязательные поля",
   "seller.required": "Перед публикацией события добавьте данные продавца.",
   "seller.open": "Открыть форму",
+  "book.orPayByCard": "или оплатите картой",
+  "book.securePayment": "Безопасная оплата через Stripe. Trackly не видит данные вашей карты.",
+  "receipt.title": "Чек об оплате",
+  "receipt.eventPrice": "Цена события × {count}",
+  "receipt.fee": "Сервисный сбор",
+  "receipt.totalPaid": "Всего оплачено",
+  "receipt.paidOn": "Дата оплаты",
+  "receipt.sentTo": "Подтверждение отправлено на {email}",
+  "receipt.refunded": "Возвращено",
 };

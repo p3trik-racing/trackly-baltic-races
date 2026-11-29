@@ -4,7 +4,7 @@ import { useLang, catLabel, countryName, LangSwitcher } from "@/i18n";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
-import { ArrowLeft, Minus, Plus, AlertCircle, Loader2, CheckCircle2 } from "lucide-react";
+import { Lock, ArrowLeft, Minus, Plus, AlertCircle, Loader2, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import { emailBookingCreated } from "@/lib/app-email.functions";
 import { fireAndForget } from "@/lib/access-token";
@@ -13,6 +13,7 @@ import { TestModeNote } from "@/components/PayItem";
 import {
   Elements,
   PaymentElement,
+  ExpressCheckoutElement,
   useStripe,
   useElements,
 } from "@stripe/react-stripe-js";
@@ -215,7 +216,11 @@ function BookPage() {
               {formatDate(event.date, lang, "medium")}
               {" · "}{t(tickets > 1 ? "book.spotsCountPlural" : "book.spotsCount", { count: tickets })}
             </p>
-            <p className="text-sm font-semibold mt-2">{t("book.totalValue", { total: total.toFixed(2) })}</p>
+            <div className="pt-3 space-y-1.5 text-sm">
+              <div className="flex justify-between"><span>{t(hasDeposit ? "book.depositNow" : "book.spotsLine", { count: tickets, price: onlinePrice.toFixed(2) })}</span><span>€{subtotal.toFixed(2)}</span></div>
+              <div className="flex justify-between text-muted-foreground"><span>{t("book.platformFee")}</span><span>€{fee.toFixed(2)}</span></div>
+              <div className="flex justify-between font-semibold border-t border-border pt-2 mt-2"><span>{t("book.total")}</span><span>€{total.toFixed(2)}</span></div>
+            </div>
           </div>
 
           <Elements
@@ -237,6 +242,7 @@ function BookPage() {
             <PaymentForm
               total={total}
               hasDeposit={hasDeposit}
+              clientSecret={clientSecret}
               onError={setPaymentError}
               onSuccess={onPaymentSuccess}
             />
@@ -419,9 +425,11 @@ function BookPage() {
 function PaymentForm({
   total,
   hasDeposit,
+  clientSecret,
   onError,
   onSuccess,
 }: {
+  clientSecret: string;
   total: number;
   hasDeposit: boolean;
   onError: (msg: string | null) => void;
@@ -431,6 +439,21 @@ function PaymentForm({
   const elements = useElements();
   const [paying, setPaying] = useState(false);
   const { t } = useLang();
+  const [walletReady, setWalletReady] = useState(false);
+
+  async function handleExpress() {
+    if (!stripe || !elements) return;
+    onError(null);
+    const { error, paymentIntent } = await stripe.confirmPayment({
+      elements,
+      clientSecret,
+      confirmParams: { return_url: window.location.href },
+      redirect: "if_required",
+    });
+    if (error) onError(error.message ?? t("book.paymentFailed"));
+    else if (paymentIntent && paymentIntent.status === "succeeded") onSuccess(paymentIntent.id);
+    else onError(t("book.paymentIncomplete"));
+  }
 
   async function handlePay() {
     if (!stripe || !elements) return;
@@ -456,7 +479,28 @@ function PaymentForm({
   return (
     <>
       <TestModeNote />
-      <PaymentElement options={{ layout: "tabs", wallets: { applePay: "auto", googlePay: "auto" } }} />
+      <div className={walletReady ? "space-y-4" : "hidden"}>
+        <ExpressCheckoutElement
+          onReady={(e) => setWalletReady(!!e.availablePaymentMethods && Object.values(e.availablePaymentMethods).some(Boolean))}
+          onConfirm={handleExpress}
+          options={{
+            buttonHeight: 52,
+            buttonType: { applePay: "plain", googlePay: "plain" },
+            buttonTheme: { applePay: "white", googlePay: "white" },
+            paymentMethods: { applePay: "always", googlePay: "always", link: "never", paypal: "never", amazonPay: "never", klarna: "never" },
+            layout: { maxColumns: 1, maxRows: 0, overflow: "never" },
+          }}
+        />
+        <div className="flex items-center gap-3 text-xs text-muted-foreground">
+          <div className="h-px flex-1 bg-border" />
+          <span>{t("book.orPayByCard")}</span>
+          <div className="h-px flex-1 bg-border" />
+        </div>
+      </div>
+      <PaymentElement options={{ layout: "tabs", wallets: { applePay: "never", googlePay: "never" } }} />
+      <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground text-center">
+        <Lock size={12} /> {t("book.securePayment")}
+      </p>
       <div
         className="fixed bottom-0 left-0 right-0 z-30 bg-background border-t border-border"
         style={{ paddingBottom: "calc(90px + env(safe-area-inset-bottom))" }}
