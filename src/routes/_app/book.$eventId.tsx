@@ -479,7 +479,7 @@ function PaymentForm({
   return (
     <>
       <TestModeNote />
-      <div className={walletReady ? "space-y-4" : "hidden"}>
+      <div className={walletReady ? "space-y-4" : "h-0 overflow-hidden invisible"}>
         <ExpressCheckoutElement
           onReady={(e) => setWalletReady(!!e.availablePaymentMethods && Object.values(e.availablePaymentMethods).some(Boolean))}
           onConfirm={handleExpress}
