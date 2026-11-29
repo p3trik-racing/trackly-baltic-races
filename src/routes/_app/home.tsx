@@ -95,7 +95,7 @@ function HomePage() {
       )}
       <header className="flex items-center gap-2">
         <LogoMark className="h-8 w-auto text-foreground shrink-0" />
-        <p className="text-sm text-muted-foreground truncate min-w-0 flex-1">{t("home.tagline")}</p>
+        <div className="ml-auto flex items-center gap-2">
         {roles.isAdmin ? (
           <Link to="/admin" className="shrink-0 px-2.5 h-6 inline-flex items-center rounded-full text-[11px] font-medium"
             style={{ backgroundColor: "var(--accent)", color: "var(--accent-foreground)" }}>{t("role.admin")}</Link>
@@ -107,6 +107,7 @@ function HomePage() {
             <Users size={15} />
           </Link>
         )}
+        </div>
       </header>
 
       <ViewToggle />
