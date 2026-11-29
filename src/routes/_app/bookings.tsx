@@ -56,6 +56,7 @@ function BookingsPage() {
   const [tab, setTab] = useState<"upcoming" | "past" | "cancelled" | "track" | "race">("upcoming");
   const [bookings, setBookings] = useState<BookingRow[]>([]);
   const [confirmingCancel, setConfirmingCancel] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState<string | null>(null);
   const [rated, setRated] = useState<Set<string>>(new Set());
 
   useEffect(() => {
@@ -75,17 +76,23 @@ function BookingsPage() {
   }, [user]);
 
   async function cancelBooking(b: BookingRow) {
-    const { data, error } = await supabase.functions.invoke("cancel-booking", {
-      body: { booking_id: b.id },
-    });
-    if (error || data?.error) {
-      toast.error(data?.error || error?.message || tr("booking.cancelFailed"));
-      return;
+    if (cancelling) return;
+    setCancelling(b.id);
+    try {
+      const { data, error } = await supabase.functions.invoke("cancel-booking", {
+        body: { booking_id: b.id },
+      });
+      if (error || data?.error) {
+        toast.error(data?.error || error?.message || tr("booking.cancelFailed"));
+        return;
+      }
+      fireAndForget((accessToken) => emailBookingCancelled({ data: { accessToken, bookingId: b.id } }));
+      setBookings((bs) => bs.map((x) => x.id === b.id ? { ...x, status: "cancelled" } : x));
+      setConfirmingCancel(null);
+      toast.success(copyFor(b).toast);
+    } finally {
+      setCancelling(null);
     }
-    fireAndForget((accessToken) => emailBookingCancelled({ data: { accessToken, bookingId: b.id } }));
-    setBookings((bs) => bs.map((x) => x.id === b.id ? { ...x, status: "cancelled" } : x));
-    setConfirmingCancel(null);
-    toast.success(copyFor(b).toast);
   }
 
   const today = new Date().toISOString().slice(0, 10);
@@ -193,16 +200,18 @@ function BookingsPage() {
                     <div className="flex gap-2">
                       <button
                         onClick={() => setConfirmingCancel(null)}
-                        className="flex-1 h-10 rounded-xl border border-border text-xs font-medium"
+                        disabled={cancelling === b.id}
+                        className={`flex-1 h-10 rounded-xl border border-border text-xs font-medium${cancelling === b.id ? " opacity-60" : ""}`}
                       >
                         {tr("booking.keep")}
                       </button>
                       <button
                         onClick={() => cancelBooking(b)}
-                        className="flex-1 h-10 rounded-xl text-xs font-medium text-accent-foreground"
+                        disabled={cancelling === b.id}
+                        className={`flex-1 h-10 rounded-xl text-xs font-medium text-accent-foreground${cancelling === b.id ? " opacity-60" : ""}`}
                         style={{ backgroundColor: "var(--accent)" }}
                       >
-                        {tr("common.yesCancel")}
+                        {cancelling === b.id ? tr("common.loading") : tr("common.yesCancel")}
                       </button>
                     </div>
                   </div>

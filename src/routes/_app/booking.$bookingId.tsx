@@ -53,19 +53,23 @@ function ConfirmationPage() {
   const canCancel = hoursUntil >= 48 && booking.status === "confirmed";
 
   async function onCancel() {
+    if (cancelling) return;
     setCancelling(true);
-    const { data, error } = await supabase.functions.invoke("cancel-booking", {
-      body: { booking_id: booking.id },
-    });
-    setCancelling(false);
-    if (error || data?.error) {
-      toast.error(data?.error || error?.message || t("booking.cancelFailed"));
-      return;
+    try {
+      const { data, error } = await supabase.functions.invoke("cancel-booking", {
+        body: { booking_id: booking.id },
+      });
+      if (error || data?.error) {
+        toast.error(data?.error || error?.message || t("booking.cancelFailed"));
+        return;
+      }
+      fireAndForget((accessToken) => emailBookingCancelled({ data: { accessToken, bookingId: booking.id } }));
+      setBooking({ ...booking, status: "cancelled" });
+      setConfirmingCancel(false);
+      toast.success(copy.toast);
+    } finally {
+      setCancelling(false);
     }
-    fireAndForget((accessToken) => emailBookingCancelled({ data: { accessToken, bookingId: booking.id } }));
-    setBooking({ ...booking, status: "cancelled" });
-    setConfirmingCancel(false);
-    toast.success(copy.toast);
   }
 
   return (

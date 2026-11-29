@@ -40,6 +40,7 @@ Deno.serve(async (req) => {
 
     if (bErr || !booking) return json({ error: "Booking not found" }, 404);
     if (booking.user_id !== userId) return json({ error: "Forbidden" }, 403);
+    if (booking.status === "cancelled") return json({ ok: true, already: true });
     if (booking.status !== "confirmed") return json({ error: "Booking not cancellable" }, 400);
 
     const ev = booking.events as any;
@@ -62,6 +63,7 @@ Deno.serve(async (req) => {
         headers: {
           Authorization: `Bearer ${stripeKey}`,
           "Content-Type": "application/x-www-form-urlencoded",
+          "Idempotency-Key": `refund-booking-${booking.id}`,
         },
         body: params.toString(),
       });
