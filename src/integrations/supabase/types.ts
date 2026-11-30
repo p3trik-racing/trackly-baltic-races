@@ -14,6 +14,47 @@ export type Database = {
   }
   public: {
     Tables: {
+      booking_tickets: {
+        Row: {
+          booking_id: string
+          check_in_code: string
+          checked_in_at: string | null
+          checked_in_by: string | null
+          created_at: string
+          event_id: string
+          id: string
+          seq: number
+        }
+        Insert: {
+          booking_id: string
+          check_in_code?: string
+          checked_in_at?: string | null
+          checked_in_by?: string | null
+          created_at?: string
+          event_id: string
+          id?: string
+          seq: number
+        }
+        Update: {
+          booking_id?: string
+          check_in_code?: string
+          checked_in_at?: string | null
+          checked_in_by?: string | null
+          created_at?: string
+          event_id?: string
+          id?: string
+          seq?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "booking_tickets_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bookings: {
         Row: {
           attendee_email: string
@@ -1253,6 +1294,7 @@ export type Database = {
       cancel_race_ticket: { Args: { _ticket_id: string }; Returns: undefined }
       cancel_slot_booking: { Args: { _booking_id: string }; Returns: undefined }
       check_cron_secret: { Args: { _secret: string }; Returns: boolean }
+      check_in_all_tickets: { Args: { _booking_id: string }; Returns: Json }
       check_in_booking: {
         Args: { _booking_id?: string; _code?: string; _event_id?: string }
         Returns: Json
@@ -1395,6 +1437,7 @@ export type Database = {
         Returns: string
       }
       undo_check_in: { Args: { _booking_id: string }; Returns: undefined }
+      undo_ticket_check_in: { Args: { _ticket_id: string }; Returns: undefined }
       venue_owner_emails: { Args: { _venue_id: string }; Returns: string[] }
     }
     Enums: {
