@@ -4,7 +4,7 @@ import { useLang, catLabel, countryName, LangSwitcher } from "@/i18n";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
-import { Lock, ArrowLeft, Minus, Plus, AlertCircle, Loader2, CheckCircle2 } from "lucide-react";
+import { Lock, ArrowLeft, Minus, Plus, AlertCircle, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { emailBookingCreated } from "@/lib/app-email.functions";
 import { fireAndForget } from "@/lib/access-token";
@@ -81,6 +81,7 @@ function BookPage() {
       .eq("event_id", eventId)
       .eq("user_id", user.id)
       .eq("status", "confirmed")
+      .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle()
       .then(({ data }) => setExistingBooking(data ?? null));
@@ -268,35 +269,6 @@ function BookPage() {
     );
   }
 
-  if (existingBooking) {
-    return (
-      <main className="pb-32">
-        <header className="container-app py-5">
-          <button onClick={() => navigate({ to: "/event/$eventId", params: { eventId } })}
-            className="inline-flex items-center gap-2 text-muted-foreground mb-4">
-            <ArrowLeft size={18} /> {t("common.back")}
-          </button>
-          <h1 className="text-[22px] font-semibold">{t("book.checkout")}</h1>
-        </header>
-        <section className="container-app space-y-4">
-          <div className="bg-card border border-border rounded-2xl p-6 flex flex-col items-center text-center gap-3">
-            <CheckCircle2 size={48} className="text-green-500" />
-            <p className="font-medium">{t("book.alreadyBooked")}</p>
-            <p className="text-xs text-muted-foreground font-mono">
-              {existingBooking.id.slice(0, 8).toUpperCase()}
-            </p>
-            <button
-              onClick={() => navigate({ to: "/booking/$bookingId", params: { bookingId: existingBooking.id } })}
-              className="cta-button mt-2"
-            >
-              {t("book.viewBooking")}
-            </button>
-          </div>
-        </section>
-      </main>
-    );
-  }
-
   return (
     <main className="pb-32">
       <header className="container-app py-5">
@@ -308,6 +280,9 @@ function BookPage() {
       </header>
 
       <section className="container-app space-y-5">
+        {existingBooking && (
+          <p className="text-sm text-muted-foreground">{t("book.alreadyBookedAddMore")}</p>
+        )}
         <div className="bg-card border border-border rounded-2xl p-4">
           <p className="text-xs text-muted-foreground">{t("book.event")}</p>
           <p className="font-medium">{event.title}</p>

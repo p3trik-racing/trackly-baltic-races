@@ -95,6 +95,7 @@ function EventDetail() {
     if (!user) { setMyBooking(null); setSaved(false); return; }
     supabase.from("bookings").select("id")
       .eq("event_id", eventId).eq("user_id", user.id).eq("status", "confirmed")
+      .order("created_at", { ascending: false }).limit(1)
       .maybeSingle()
       .then(({ data }) => setMyBooking((data as any) ?? null));
     supabase.from("profiles").select("saved_events").eq("id", user.id).maybeSingle()
@@ -348,11 +349,19 @@ function EventDetail() {
           ) : !user ? (
             <Link to="/login" className="cta-button">{t("event.loginToBook")}</Link>
           ) : myBooking ? (
-            <Link to="/booking/$bookingId" params={{ bookingId: myBooking.id }}
-              className="cta-button"
-              style={{ backgroundColor: "var(--success)", color: "#fff" }}>
-              {t("event.attending")}
-            </Link>
+            <div className="space-y-2">
+              <Link to="/booking/$bookingId" params={{ bookingId: myBooking.id }}
+                className="cta-button"
+                style={{ backgroundColor: "var(--success)", color: "#fff" }}>
+                {t("event.attending")}
+              </Link>
+              {!isPast && !soldOut && event.status !== "cancelled" && (
+                <Link to="/book/$eventId" params={{ eventId }}
+                  className="h-11 rounded-xl border border-border bg-card text-sm font-medium flex items-center justify-center w-full">
+                  {t("event.bookMoreSpots")}
+                </Link>
+              )}
+            </div>
           ) : soldOut ? (
             <button disabled className="cta-button opacity-60 cursor-not-allowed">{t("common.soldOut")}</button>
           ) : (
