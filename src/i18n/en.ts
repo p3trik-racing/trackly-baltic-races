@@ -533,6 +533,8 @@ export const en = {
   "compete.status.dropped": "Declined",
   "checkin.passTitle": "Your check-in pass",
   "checkin.code": "Code: {code}",
+  "checkin.ticketOf": "Ticket {n} of {total}",
+  "checkin.multiTicketHint": "This booking has {n} tickets. Open the booking to see every QR code.",
   "checkin.hint": "Show this at the track. Tip: take a screenshot in case there's no signal.",
   "checkin.checkedInAt": "Checked in ✓ at {time}",
   "checkin.checking": "Checking pass…",

@@ -28,6 +28,7 @@ function ConfirmationPage() {
   const [booking, setBooking] = useState<any>(null);
   const [cancelling, setCancelling] = useState(false);
   const [confirmingCancel, setConfirmingCancel] = useState(false);
+  const [tickets, setTickets] = useState<any[]>([]);
 
   useEffect(() => {
     supabase
@@ -37,6 +38,14 @@ function ConfirmationPage() {
       .maybeSingle()
       .then(({ data }) => setBooking(data));
   }, [bookingId]);
+
+  useEffect(() => {
+    if (booking?.status !== "confirmed") { setTickets([]); return; }
+    (supabase as any).from("booking_tickets")
+      .select("seq,check_in_code,checked_in_at")
+      .eq("booking_id", booking.id).order("seq")
+      .then(({ data, error }: any) => setTickets(error ? [] : data ?? []));
+  }, [booking?.id, booking?.status]);
 
   if (!booking) return <div className="container-app py-10 text-muted-foreground">{t("common.loading")}</div>;
 
@@ -90,7 +99,18 @@ function ConfirmationPage() {
       </div>
 
       {booking.status === "confirmed" && booking.check_in_code && (
-        <QrPass bookingId={booking.id} code={booking.check_in_code} checkedInAt={booking.checked_in_at} />
+        tickets.length > 1 ? (
+          <div className="space-y-4">
+            {tickets.map((ticket) => (
+              <div key={ticket.seq} className="space-y-2">
+                <p className="text-sm text-muted-foreground">{t("checkin.ticketOf", { n: ticket.seq, total: tickets.length })}</p>
+                <QrPass bookingId={booking.id} code={ticket.check_in_code} checkedInAt={ticket.checked_in_at} />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <QrPass bookingId={booking.id} code={booking.check_in_code} checkedInAt={booking.checked_in_at} />
+        )
       )}
 
       {Number(booking.total_price ?? 0) > 0 && (

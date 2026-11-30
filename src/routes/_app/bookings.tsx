@@ -169,6 +169,13 @@ function BookingsPage() {
                     <div className="text-xs text-muted-foreground mt-1">{tr("common.ref", { ref: b.id.slice(0, 8).toUpperCase() })}</div>
                   </div>
                 </Link>
+                {b.ticket_count > 1 && (
+                  <div className="px-3 pb-3">
+                    <Link to="/booking/$bookingId" params={{ bookingId: b.id }} className="block text-xs text-muted-foreground">
+                      {tr("checkin.multiTicketHint", { n: b.ticket_count })}
+                    </Link>
+                  </div>
+                )}
                 {tab === "past" && b.status === "confirmed" && (
                   <div className="px-3 pb-3">
                     {rated.has(b.events.id) ? (

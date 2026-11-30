@@ -72,6 +72,16 @@ export async function sendBookingCreated(bookingId: string, callerId: string) {
     const dep = Number(e.deposit) || 0;
     const hasDep = dep > 0 && dep < price;
     const code = String(b.check_in_code ?? "").toUpperCase();
+    const { data: ticketData } = await (supabaseAdmin as any).from("booking_tickets")
+      .select("seq,check_in_code").eq("booking_id", b.id).order("seq");
+    const ticketRows = (ticketData ?? []) as any[];
+    const tickets = ticketRows.map((ticket) => {
+      const ticketCode = String(ticket.check_in_code ?? "").toUpperCase();
+      return {
+        no: Number(ticket.seq), total: ticketRows.length, code: ticketCode,
+        qrUrl: ticketCode ? `${SITE_URL}/api/public/qr/${b.id}?c=${ticketCode}` : "",
+      };
+    });
     await safeSend("booking-confirmed", b.attendee_email, {
       lang: l, name: b.attendee_name, eventTitle: e.title, when: when(e.date, e.time, l), location: loc(e),
       spots: b.ticket_count, paidNow: eur(Number(b.total_price ?? b.amount_paid ?? 0)),
@@ -79,6 +89,7 @@ export async function sendBookingCreated(bookingId: string, callerId: string) {
       requirements: reqLabels(e.requirements, l), reference: b.id.slice(0, 8).toUpperCase(), code,
       passUrl: `${SITE_URL}/booking/${b.id}`,
       qrUrl: code ? `${SITE_URL}/api/public/qr/${b.id}?c=${code}` : undefined,
+      tickets,
     }, `booking-confirmed-${b.id}`);
   }
   if (e.organiser_id) {

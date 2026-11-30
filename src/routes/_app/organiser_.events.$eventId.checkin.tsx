@@ -40,6 +40,7 @@ function CheckInDesk() {
   useOrganiserGuard(t("organiser.notAllowed"));
   const [event, setEvent] = useState<any>(null);
   const [rows, setRows] = useState<Row[]>([]);
+  const [checkedTickets, setCheckedTickets] = useState<Record<string, number>>({});
   const [q, setQ] = useState("");
   const [code, setCode] = useState("");
   const [scanning, setScanning] = useState(false);
@@ -51,11 +52,19 @@ function CheckInDesk() {
 
   const rowsRef = useRef<Row[]>([]);
   const load = useCallback(async () => {
-    const { data } = await supabase.from("bookings")
-      .select("id,attendee_name,attendee_phone,ticket_count,check_in_code,checked_in_at,no_show")
-      .eq("event_id", eventId).eq("status", "confirmed").order("attendee_name");
+    const [{ data }, { data: ticketData }] = await Promise.all([
+      supabase.from("bookings")
+        .select("id,attendee_name,attendee_phone,ticket_count,check_in_code,checked_in_at,no_show")
+        .eq("event_id", eventId).eq("status", "confirmed").order("attendee_name"),
+      (supabase as any).from("booking_tickets").select("booking_id,checked_in_at").eq("event_id", eventId),
+    ]);
     rowsRef.current = (data as any) ?? [];
     setRows(rowsRef.current);
+    const counts: Record<string, number> = {};
+    for (const ticket of (ticketData ?? []) as any[]) {
+      if (ticket.checked_in_at) counts[ticket.booking_id] = (counts[ticket.booking_id] ?? 0) + 1;
+    }
+    setCheckedTickets(counts);
   }, [eventId]);
 
   useEffect(() => {
@@ -140,7 +149,8 @@ function CheckInDesk() {
   }
 
   const totalSpots = rows.reduce((s, r) => s + (r.ticket_count ?? 1), 0);
-  const doneSpots = rows.filter((r) => r.checked_in_at).reduce((s, r) => s + (r.ticket_count ?? 1), 0);
+  const checkedFor = (r: Row) => r.ticket_count > 1 ? checkedTickets[r.id] ?? 0 : r.checked_in_at ? 1 : 0;
+  const doneSpots = rows.reduce((s, r) => s + checkedFor(r), 0);
   const filtered = rows.filter((r) => r.attendee_name.toLowerCase().includes(q.toLowerCase()));
 
   return (
@@ -161,7 +171,10 @@ function CheckInDesk() {
         <div className="rounded-2xl p-5 text-center space-y-2"
           style={{ backgroundColor: overlay.already ? "oklch(0.68 0.16 70)" : "oklch(0.55 0.16 145)", color: "#fff" }}>
           {overlay.already && <p className="font-semibold">{t("checkin.already", { time: hhmm(overlay.checked_in_at) })}</p>}
-          <p className="text-xl font-semibold">{t("checkin.ok", { name: overlay.name ?? "" })}</p>
+          <p className="text-xl font-semibold">
+            {t("checkin.ok", { name: overlay.name ?? "" })}
+            {(overlay.ticket_total ?? 0) > 1 && overlay.ticket_no ? ` · ${t("checkin.ticketOf", { n: overlay.ticket_no, total: overlay.ticket_total ?? 0 })}` : ""}
+          </p>
           <p>{t("checkin.spots", { count: overlay.spots ?? 1 })}</p>
           <button type="button" onClick={() => undo(overlay.booking_id)} className="text-sm underline">{t("checkin.undo")}</button>
         </div>
@@ -201,7 +214,9 @@ function CheckInDesk() {
       ) : (
         <div className="space-y-2">
           {filtered.map((r) => {
-            const status = r.checked_in_at ? "in" : r.no_show ? "noShow" : "waiting";
+            const checked = checkedFor(r);
+            const fullyChecked = r.ticket_count > 1 ? checked >= r.ticket_count : !!r.checked_in_at;
+            const status = fullyChecked ? "in" : r.no_show ? "noShow" : "waiting";
             const pill = status === "in"
               ? { bg: "color-mix(in oklab, var(--success) 22%, transparent)", color: "oklch(0.78 0.16 145)" }
               : status === "noShow"
@@ -209,10 +224,11 @@ function CheckInDesk() {
                 : { bg: "var(--input)", color: "var(--muted-foreground)" };
             return (
               <div key={r.id} className="bg-card border border-border rounded-2xl p-4 flex items-center gap-3">
-                <button className="flex-1 min-w-0 text-left" disabled={!!r.checked_in_at} onClick={() => setConfirmRow(r)}>
+                <button className="flex-1 min-w-0 text-left" disabled={fullyChecked} onClick={() => setConfirmRow(r)}>
                   <p className="font-medium truncate">{r.attendee_name}</p>
                   <p className="text-xs text-muted-foreground">
                     {t("checkin.spots", { count: r.ticket_count })}
+                    {r.ticket_count > 1 ? ` · ${t("checkin.stat", { done: checked, total: r.ticket_count })}` : ""}
                     {r.checked_in_at ? ` · ${hhmm(r.checked_in_at)}` : ""}
                   </p>
                 </button>
@@ -222,7 +238,7 @@ function CheckInDesk() {
                 <span className="text-[11px] px-2 py-0.5 rounded-full font-medium whitespace-nowrap" style={{ backgroundColor: pill.bg, color: pill.color }}>
                   {t(`checkin.status.${status}` as any)}
                 </span>
-                {r.checked_in_at && (
+                {(fullyChecked || checked > 0) && (
                   <button onClick={() => undo(r.id)} className="text-xs underline text-muted-foreground">{t("checkin.undo")}</button>
                 )}
               </div>
@@ -238,7 +254,13 @@ function CheckInDesk() {
             <button onClick={() => setConfirmRow(null)} className="flex-1 h-11 rounded-xl border border-border text-sm">{t("common.cancel")}</button>
             <button onClick={async () => {
               const r = confirmRow; setConfirmRow(null);
-              showResult(await checkIn({ bookingId: r.id, code: r.check_in_code }), r.id);
+              if (r.ticket_count > 1) {
+                const { data, error } = await (supabase as any).rpc("check_in_all_tickets", { _booking_id: r.id });
+                if (error) showResult({ ok: false, error: error.message }, r.id);
+                else showResult({ ...(data ?? {}), spots: Number(data?.newly_checked_in ?? 0) } as CheckInResult, r.id);
+              } else {
+                showResult(await checkIn({ bookingId: r.id, code: r.check_in_code }), r.id);
+              }
             }} className="flex-1 h-11 rounded-xl text-sm font-medium text-accent-foreground" style={{ backgroundColor: "var(--accent)" }}>
               {t("checkin.submitCode")}
             </button>

@@ -8,6 +8,9 @@ export interface CheckInResult {
   name?: string;
   phone?: string;
   spots?: number;
+  ticket_no?: number;
+  ticket_total?: number;
+  checked_in_count?: number;
   event_id?: string;
   event_title?: string;
   event_date?: string;

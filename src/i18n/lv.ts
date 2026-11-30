@@ -485,6 +485,8 @@ export const lv: Partial<Record<keyof typeof en, string>> = {
   "compete.status.dropped": "Noraidīts",
   "checkin.passTitle": "Tava ieejas caurlaide",
   "checkin.code": "Kods: {code}",
+  "checkin.ticketOf": "Biļete {n} no {total}",
+  "checkin.multiTicketHint": "Šai rezervācijai ir {n} biļetes. Atver rezervāciju, lai redzētu visus QR kodus.",
   "checkin.hint": "Parādi to trasē. Padoms: uztaisi screenshot, ja nebūs interneta.",
   "checkin.checkedInAt": "Ieradies ✓ {time}",
   "checkin.checking": "Pārbauda caurlaidi…",

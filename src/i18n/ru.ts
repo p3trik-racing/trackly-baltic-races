@@ -485,6 +485,8 @@ export const ru: Partial<Record<keyof typeof en, string>> = {
   "compete.status.dropped": "Отклонена",
   "checkin.passTitle": "Твой пропуск на чек-ин",
   "checkin.code": "Код: {code}",
+  "checkin.ticketOf": "Билет {n} из {total}",
+  "checkin.multiTicketHint": "В этой брони {n} билета(ов). Откройте бронь, чтобы увидеть все QR-коды.",
   "checkin.hint": "Покажи его на треке. Совет: сделай скриншот на случай, если не будет связи.",
   "checkin.checkedInAt": "Чек-ин ✓ в {time}",
   "checkin.checking": "Проверяем пропуск…",
