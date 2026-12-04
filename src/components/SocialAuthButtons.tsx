@@ -5,11 +5,10 @@ import { useLang } from "@/i18n";
 
 export const OAUTH_REDIRECT_KEY = "majorka-oauth-redirect";
 
-/** Google (managed) + Apple (behind VITE_APPLE_SIGNIN=1). Returns to the public /login page, which forwards once the session exists. */
+/** Google (managed) + Apple (managed). Returns to the public /login page, which forwards once the session exists. */
 export function SocialAuthButtons({ redirect }: { redirect?: string }) {
   const { t } = useLang();
   const [busy, setBusy] = useState<string | null>(null);
-  const appleOn = import.meta.env["VITE_APPLE_SIGNIN"] === "1";
 
   async function go(provider: "google" | "apple") {
     setBusy(provider);
@@ -32,7 +31,7 @@ export function SocialAuthButtons({ redirect }: { redirect?: string }) {
         </svg>
         {t("auth.continueGoogle")}
       </button>
-      {appleOn && (
+      {(
         <button type="button" onClick={() => go("apple")} disabled={!!busy}
           className="w-full h-12 rounded-xl bg-foreground text-background text-sm font-medium flex items-center justify-center gap-2">
           <svg width="16" height="18" viewBox="0 0 814 1000" fill="currentColor" aria-hidden="true">
