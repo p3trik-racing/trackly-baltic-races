@@ -241,6 +241,7 @@ function SlotsManager({ venue, onBack }: { venue: any; onBack: () => void }) {
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [editSlot, setEditSlot] = useState<Slot | null>(null);
+  const [cancelBusy, setCancelBusy] = useState<Record<string, boolean>>({});
 
   const load = async () => {
     const today = new Date().toISOString().slice(0, 10);
@@ -253,10 +254,16 @@ function SlotsManager({ venue, onBack }: { venue: any; onBack: () => void }) {
   useEffect(() => { load(); }, [venue.id]);
 
   async function cancelSlot(s: Slot) {
+    if (cancelBusy[s.id]) return;
     if (!confirm(t("mytracks.cancelSlotPrompt"))) return;
+    setCancelBusy((prev) => ({ ...prev, [s.id]: true }));
+    try {
     const { error } = await supabase.from("venue_slots").update({ status: "cancelled" }).eq("id", s.id);
     if (error) return toast.error(error.message);
     toast.success(t("mytracks.slotCancelled")); load();
+    } finally {
+      setCancelBusy((prev) => ({ ...prev, [s.id]: false }));
+    }
   }
 
   const list = day ? slots.filter((s) => s.date === day) : slots.slice(0, 30);
@@ -281,7 +288,7 @@ function SlotsManager({ venue, onBack }: { venue: any; onBack: () => void }) {
           {s.status === "open" && (
             <div className="grid grid-cols-2 border-t border-border text-xs">
               <button onClick={() => { setAdding(false); setEditSlot(s); }} className="py-2.5 border-r border-border">{t("common.edit")}</button>
-              <button onClick={() => cancelSlot(s)} className="py-2.5" style={{ color: "var(--accent)" }}>{t("mytracks.cancelSlot")}</button>
+              <button disabled={!!cancelBusy[s.id]} onClick={() => cancelSlot(s)} className="py-2.5 disabled:opacity-60" style={{ color: "var(--accent)" }}>{t("mytracks.cancelSlot")}</button>
             </div>
           )}
           {open === s.id && <SlotBookings slotId={s.id} />}

@@ -34,6 +34,7 @@ function FriendsPage() {
   const [shareOpen, setShareOpen] = useState(false);
   const [q, setQ] = useState("");
   const [found, setFound] = useState<Found[]>([]);
+  const [busy, setBusy] = useState<Record<string, boolean>>({});
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -71,16 +72,28 @@ function FriendsPage() {
     load();
   }
   async function remove(p: Friend) {
+    if (busy[p.user_id]) return;
     if (!confirm(t("friends.removeConfirm", { name: displayName(p) }))) return;
+    setBusy((prev) => ({ ...prev, [p.user_id]: true }));
+    try {
     const { error } = await supabase.rpc("remove_friend", { _other: p.user_id });
     if (error) return toast.error(error.message);
     load();
+    } finally {
+      setBusy((prev) => ({ ...prev, [p.user_id]: false }));
+    }
   }
   async function add(id: string) {
+    if (busy[id]) return;
+    setBusy((prev) => ({ ...prev, [id]: true }));
+    try {
     const { data, error } = await supabase.rpc("send_friend_request", { _target: id });
     if (error) return toast.error(error.message);
     toast.success(data === "accepted" ? t("friends.nowFriends") : data === "already_friends" ? t("friends.alreadyFriends") : t("friends.requestSent"));
     search(q); load();
+    } finally {
+      setBusy((prev) => ({ ...prev, [id]: false }));
+    }
   }
 
   const Row = ({ p, children }: { p: MiniProfile; children?: React.ReactNode }) => (
@@ -129,7 +142,7 @@ function FriendsPage() {
         <div className="divide-y divide-border">
           {friends.map((p) => (
             <Row key={p.friendship_id} p={p}>
-              <button aria-label={t("friends.remove")} onClick={() => remove(p)} className="w-8 h-8 rounded-full border border-border inline-flex items-center justify-center"><X size={14} /></button>
+              <button disabled={!!busy[p.user_id]} aria-label={t("friends.remove")} onClick={() => remove(p)} className="w-8 h-8 rounded-full border border-border inline-flex items-center justify-center disabled:opacity-60"><X size={14} /></button>
             </Row>
           ))}
         </div>
@@ -158,8 +171,8 @@ function FriendsPage() {
               <Row key={p.id} p={p}>
                 {p.friendship === "friends" ? <span className="text-xs text-muted-foreground">{t("friends.isFriend")}</span>
                   : p.friendship === "sent" ? <span className="text-xs text-muted-foreground">{t("friends.sent")}</span>
-                  : p.friendship === "received" ? <button className={small} style={accent} onClick={() => add(p.id)}>{t("friends.accept")}</button>
-                  : <button className={small} style={accent} onClick={() => add(p.id)}>{t("friends.add")}</button>}
+                  : p.friendship === "received" ? <button disabled={!!busy[p.id]} className={small + " disabled:opacity-60"} style={accent} onClick={() => add(p.id)}>{t("friends.accept")}</button>
+                  : <button disabled={!!busy[p.id]} className={small + " disabled:opacity-60"} style={accent} onClick={() => add(p.id)}>{t("friends.add")}</button>}
               </Row>
             ))}
           </div>

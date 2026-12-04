@@ -47,6 +47,7 @@ function CheckInDesk() {
   const [camError, setCamError] = useState(false);
   const [overlay, setOverlay] = useState<CheckInResult | null>(null);
   const [confirmRow, setConfirmRow] = useState<Row | null>(null);
+  const [closing, setClosing] = useState(false);
   const scannerRef = useRef<any>(null);
   const lastScan = useRef<{ text: string; at: number }>({ text: "", at: 0 });
 
@@ -141,11 +142,17 @@ function CheckInDesk() {
   }
 
   async function closeCheckIn() {
+    if (closing) return;
     if (!confirm(t("checkin.closeConfirm"))) return;
+    setClosing(true);
+    try {
     const { data, error } = await supabase.rpc("close_check_in", { _event_id: eventId });
     if (error) return toast.error(error.message);
     toast.success(t("checkin.closed", { count: Number(data ?? 0) }));
     load();
+    } finally {
+      setClosing(false);
+    }
   }
 
   const totalSpots = rows.reduce((s, r) => s + (r.ticket_count ?? 1), 0);
@@ -270,7 +277,7 @@ function CheckInDesk() {
 
       <MessageAttendees eventId={eventId} />
 
-      <button onClick={closeCheckIn} className="w-full h-12 rounded-xl border text-sm font-medium"
+      <button disabled={closing} onClick={closeCheckIn} className="w-full h-12 rounded-xl border text-sm font-medium disabled:opacity-60"
         style={{ borderColor: "var(--destructive)", color: "var(--destructive)" }}>
         {t("checkin.close")}
       </button>

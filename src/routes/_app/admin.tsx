@@ -309,6 +309,7 @@ function Users() {
   const [q, setQ] = useState("");
   const [rows, setRows] = useState<any[]>([]);
   const [roleMap, setRoleMap] = useState<Record<string, string[]>>({});
+  const [adminBusy, setAdminBusy] = useState<Record<string, boolean>>({});
 
   const search = useCallback(async () => {
     let query = supabase.from("profiles").select("id,email,username,full_name,blocked,blocked_reason").order("created_at", { ascending: false }).limit(50);
@@ -331,11 +332,17 @@ function Users() {
   }, []);
 
   async function setAdmin(id: string, on: boolean, name: string) {
+    if (adminBusy[id]) return;
     if (!confirm(on ? `Give ${name} full admin access?` : `Remove admin access from ${name}?`)) return;
+    setAdminBusy((prev) => ({ ...prev, [id]: true }));
+    try {
     const { error } = await supabase.rpc("set_admin_role", { _user_id: id, _on: on });
     if (error) return toast.error(error.message);
     toast.success("Done");
     search();
+    } finally {
+      setAdminBusy((prev) => ({ ...prev, [id]: false }));
+    }
   }
 
 
@@ -388,7 +395,7 @@ function Users() {
               <div className="flex gap-2 flex-wrap">
                 <button className={btn} onClick={() => setOrg(r.id, !isOrg)}>{isOrg ? "Remove organiser" : "Make organiser"}</button>
                 <button className={btn} onClick={() => setBlocked(r.id, !r.blocked)}>{r.blocked ? "Unblock" : "Block"}</button>
-                {isOwner && <button className={btn} onClick={() => setAdmin(r.id, !isAdm, name)}>{isAdm ? "Remove admin" : "Make admin"}</button>}
+                {isOwner && <button disabled={!!adminBusy[r.id]} className={btn + " disabled:opacity-60"} onClick={() => setAdmin(r.id, !isAdm, name)}>{isAdm ? "Remove admin" : "Make admin"}</button>}
               </div>
             )}
           </Card>
@@ -400,6 +407,7 @@ function Users() {
 
 function Events() {
   const [events, setEvents] = useState<any[]>([]);
+  const [cancelBusy, setCancelBusy] = useState<Record<string, boolean>>({});
   const load = useCallback(async () => {
     const { data } = await supabase.from("events").select("id,title,category,organiser_name,date,status,featured").order("date", { ascending: false });
     setEvents(data ?? []);
@@ -417,11 +425,17 @@ function Events() {
     load();
   }
   async function cancel(id: string) {
+    if (cancelBusy[id]) return;
     if (!confirm("Cancel this event and refund bookings?")) return;
+    setCancelBusy((prev) => ({ ...prev, [id]: true }));
+    try {
     const res: any = await cancelEventWithNotifications({ data: { eventId: id, accessToken: await token() } });
     if (res && res.ok === false) return toast.error(res.error ?? "Failed");
     toast.success("Event cancelled");
     load();
+    } finally {
+      setCancelBusy((prev) => ({ ...prev, [id]: false }));
+    }
   }
 
   return (
@@ -434,7 +448,7 @@ function Events() {
             <button className={btn} onClick={() => update(e.id, { featured: !e.featured })}>{e.featured ? "Unfeature" : "Feature"}</button>
             {e.status !== "live" && e.status !== "cancelled" && <button className={btn} onClick={() => update(e.id, { status: "live" })}>Set live</button>}
             {e.status === "live" && <button className={btn} onClick={() => update(e.id, { status: "draft" })}>Set draft</button>}
-            {e.status !== "cancelled" && <button className={btn} onClick={() => cancel(e.id)}>Cancel</button>}
+            {e.status !== "cancelled" && <button disabled={!!cancelBusy[e.id]} className={btn + " disabled:opacity-60"} onClick={() => cancel(e.id)}>Cancel</button>}
             <Link to="/organiser/post-event" search={{ edit: e.id }} className={btn + " inline-flex items-center"}>Edit</Link>
           </div>
         </Card>
@@ -570,6 +584,7 @@ function RaceAdmin({ competitionId, competitionName }: { competitionId: string; 
   const [tickets, setTickets] = useState<any[]>([]);
   const [form, setForm] = useState<any | null>(null);
   const [desk, setDesk] = useState<string | null>(null);
+  const [cancelBusy, setCancelBusy] = useState<Record<string, boolean>>({});
   const load = useCallback(async () => {
     const { data: tt } = await supabase.from("race_ticket_types").select("*").eq("competition_id", competitionId).order("round_date", { nullsFirst: false });
     setTypes(tt ?? []);
@@ -657,11 +672,17 @@ function RaceAdmin({ competitionId, competitionName }: { competitionId: string; 
                 {tt.kind === "racer" && r.status !== "cancelled" && (
                   <div className="flex gap-2">
                     {r.status !== "confirmed" && <button className={btn} onClick={() => setTicket(r.id, "confirmed")}>Confirm</button>}
-                    <button className={btn} onClick={async () => {
+                    <button disabled={!!cancelBusy[r.id]} className={btn + " disabled:opacity-60"} onClick={async () => {
+                      if (cancelBusy[r.id]) return;
                       if (!confirm(r.payment_status === "paid" ? "Cancel this entry and refund in full?" : "Cancel this entry?")) return;
+                      setCancelBusy((prev) => ({ ...prev, [r.id]: true }));
+                      try {
                       const res = await cancelRaceTicket({ data: { accessToken: (await accessToken()) ?? "", id: r.id } });
                       if (!res.ok) return toast.error(res.error);
                       toast.success("Cancelled"); load();
+                      } finally {
+                        setCancelBusy((prev) => ({ ...prev, [r.id]: false }));
+                      }
                     }}>Cancel</button>
                   </div>
                 )}

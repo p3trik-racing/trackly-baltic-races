@@ -274,6 +274,7 @@ function RaceTicketsList() {
   const { t, lang } = useLang();
   const [rows, setRows] = useState<any[] | null>(null);
   const [openQr, setOpenQr] = useState<string | null>(null);
+  const [cancelBusy, setCancelBusy] = useState<Record<string, boolean>>({});
   const load = () => {
     if (!user) return;
     supabase.from("race_tickets").select("*, race_ticket_types(kind,name,price,round_label,round_date,competitions(name,slug))")
@@ -281,10 +282,16 @@ function RaceTicketsList() {
   };
   useEffect(load, [user]);
   async function cancel(id: string) {
+    if (cancelBusy[id]) return;
     if (!confirm(t("tickets.cancelPrompt"))) return;
+    setCancelBusy((prev) => ({ ...prev, [id]: true }));
+    try {
     const r = await cancelRaceTicket({ data: { accessToken: (await accessToken()) ?? "", id } });
     if (!r.ok) return toast.error(r.error);
     toast.success(t("tickets.cancelled")); load();
+    } finally {
+      setCancelBusy((prev) => ({ ...prev, [id]: false }));
+    }
   }
   if (rows === null) return <p className="text-sm text-muted-foreground text-center py-12">{t("common.loading")}</p>;
   if (!rows.length) return (
@@ -314,7 +321,7 @@ function RaceTicketsList() {
             {showQr && (openQr === r.id ? <QrPass bookingId={r.id} code={r.check_in_code} checkedInAt={r.checked_in_at} url={raceTicketQrUrl(r.check_in_code)} />
               : <button onClick={() => setOpenQr(r.id)} className="text-xs font-medium" style={{ color: "var(--accent)" }}>{t("tickets.showQr")}</button>)}
             {r.status !== "cancelled" && !r.checked_in_at && (
-              <button onClick={() => cancel(r.id)} className="w-full h-9 rounded-xl border border-border text-xs text-muted-foreground">{t("tickets.cancel")}</button>
+              <button disabled={!!cancelBusy[r.id]} onClick={() => cancel(r.id)} className="w-full h-9 rounded-xl border border-border text-xs text-muted-foreground disabled:opacity-60">{t("tickets.cancel")}</button>
             )}
           </div>
         );
