@@ -925,6 +925,9 @@ export const en = {
   "receipt.fee": "Booking fee",
   "receipt.totalPaid": "Total paid",
   "receipt.paidOn": "Paid on",
+  "receipt.seller": "Event provided and sold by",
+  "receipt.platform": "Booking platform",
+  "receipt.vat": "VAT not applied (Latvian VAT Law art. 139.²)",
   "receipt.sentTo": "A confirmation was sent to {email}",
   "receipt.refunded": "Refunded",
 } as const;

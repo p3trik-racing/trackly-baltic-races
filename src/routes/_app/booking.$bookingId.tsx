@@ -29,6 +29,7 @@ function ConfirmationPage() {
   const [cancelling, setCancelling] = useState(false);
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const [tickets, setTickets] = useState<any[]>([]);
+  const [seller, setSeller] = useState("");
 
   useEffect(() => {
     supabase
@@ -46,6 +47,17 @@ function ConfirmationPage() {
       .eq("booking_id", booking.id).order("seq")
       .then(({ data, error }: any) => setTickets(error ? [] : data ?? []));
   }, [booking?.id, booking?.status]);
+
+  useEffect(() => {
+    setSeller("");
+    if (!booking?.event_id) return;
+    let active = true;
+    supabase.rpc("get_event_seller_name", { _event_id: booking.event_id })
+      .then(({ data, error }) => {
+        if (active) setSeller(error ? "" : data?.trim() || "");
+      });
+    return () => { active = false; };
+  }, [booking?.event_id]);
 
   if (!booking) return <div className="container-app py-10 text-muted-foreground">{t("common.loading")}</div>;
 
@@ -125,6 +137,9 @@ function ConfirmationPage() {
           <div className="flex justify-between text-muted-foreground"><span>{t("receipt.fee")}</span><span>€{Number(booking.platform_fee ?? 0).toFixed(2)}</span></div>
           <div className="flex justify-between font-semibold border-t border-border pt-2"><span>{t("receipt.totalPaid")}</span><span>€{Number(booking.total_price).toFixed(2)}</span></div>
           <div className="flex justify-between text-muted-foreground"><span>{t("receipt.paidOn")}</span><span>{formatDate(booking.created_at, lang, "medium")} {new Date(booking.created_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</span></div>
+          {seller && <p className="text-xs text-muted-foreground">{t("receipt.seller")}: {seller}</p>}
+          <p className="text-xs text-muted-foreground">{t("receipt.platform")}: SIA "Trackly Studio", reg. no. 40203795568, Ūnijas iela 12A-8, Rīga, LV-1084</p>
+          <p className="text-xs text-muted-foreground">{t("receipt.vat")}</p>
           <div className="flex justify-between text-muted-foreground"><span>{t("booking.reference")}</span><span className="font-mono">{booking.id.slice(0, 8).toUpperCase()}</span></div>
           {booking.attendee_email && <p className="text-xs text-muted-foreground pt-1">{t("receipt.sentTo", { email: booking.attendee_email })}</p>}
         </div>

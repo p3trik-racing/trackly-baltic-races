@@ -877,6 +877,9 @@ export const ru: Partial<Record<keyof typeof en, string>> = {
   "receipt.fee": "Сервисный сбор",
   "receipt.totalPaid": "Всего оплачено",
   "receipt.paidOn": "Дата оплаты",
+  "receipt.seller": "Мероприятие предоставляет и продаёт",
+  "receipt.platform": "Платформа бронирования",
+  "receipt.vat": "НДС не применяется (ст. 139.² Закона о НДС Латвии)",
   "receipt.sentTo": "Подтверждение отправлено на {email}",
   "receipt.refunded": "Возвращено",
 };

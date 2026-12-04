@@ -877,6 +877,9 @@ export const lv: Partial<Record<keyof typeof en, string>> = {
   "receipt.fee": "Rezervācijas maksa",
   "receipt.totalPaid": "Kopā samaksāts",
   "receipt.paidOn": "Apmaksāts",
+  "receipt.seller": "Pasākumu nodrošina un pārdod",
+  "receipt.platform": "Rezervācijas platforma",
+  "receipt.vat": "PVN netiek piemērots (PVN likuma 139.² pants)",
   "receipt.sentTo": "Apstiprinājums nosūtīts uz {email}",
   "receipt.refunded": "Atmaksāts",
 };

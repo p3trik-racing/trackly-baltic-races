@@ -82,6 +82,7 @@ export async function sendBookingCreated(bookingId: string, callerId: string) {
         qrUrl: ticketCode ? `${SITE_URL}/api/public/qr/${b.id}?c=${ticketCode}` : "",
       };
     });
+    const { data: sellerName, error: sellerError } = await supabaseAdmin.rpc("get_event_seller_name", { _event_id: e.id });
     await safeSend("booking-confirmed", b.attendee_email, {
       lang: l, name: b.attendee_name, eventTitle: e.title, when: when(e.date, e.time, l), location: loc(e),
       spots: b.ticket_count, paidNow: eur(Number(b.total_price ?? b.amount_paid ?? 0)),
@@ -90,6 +91,8 @@ export async function sendBookingCreated(bookingId: string, callerId: string) {
       passUrl: `${SITE_URL}/booking/${b.id}`,
       qrUrl: code ? `${SITE_URL}/api/public/qr/${b.id}?c=${code}` : undefined,
       tickets,
+      seller: sellerError ? undefined : sellerName?.trim() || undefined,
+      fee: Number(b.platform_fee ?? 0) > 0 ? eur(Number(b.platform_fee ?? 0)) : null,
     }, `booking-confirmed-${b.id}`);
   }
   if (e.organiser_id) {
@@ -274,7 +277,12 @@ export async function sendSlotBookingEmails(bookingId: string, action: "booked" 
   };
   const code = String(b.check_in_code ?? "").toUpperCase();
   if (action === "booked") {
-    await safeSend("slot-booking-confirmed", b.attendee_email, { ...base, lang: l, kind, code }, `slot-booked-${b.id}-${b.attendee_email}`);
+    const { data: sellerName, error: sellerError } = await supabaseAdmin.rpc("get_venue_seller_name" as any, { _venue_id: v.id });
+    await safeSend("slot-booking-confirmed", b.attendee_email, {
+      ...base, lang: l, kind, code,
+      seller: sellerError ? undefined : (sellerName as string | null)?.trim() || undefined,
+      fee: Number(b.platform_fee ?? 0) > 0 ? eur(Number(b.platform_fee ?? 0)) : null,
+    }, `slot-booked-${b.id}-${b.attendee_email}`);
   } else {
     await safeSend("slot-booking-cancelled", b.attendee_email, { ...base, lang: l, reference: b.id.slice(0, 8).toUpperCase() }, `slot-cancelled-${b.id}-${b.attendee_email}`);
     if (isSplit && b.is_host) {
