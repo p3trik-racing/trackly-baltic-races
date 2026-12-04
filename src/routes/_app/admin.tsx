@@ -13,7 +13,38 @@ import { emailOrganiserApplication, emailOrganiserRole } from "@/lib/app-email.f
 import { cancelEventWithNotifications } from "@/lib/cancel-event.functions";
 import { ImageCropModal } from "@/components/ImageCropModal";
 import { accessToken } from "@/lib/access-token";
+import { getAccountingExport } from "@/lib/accounting.functions";
 import { adminPaymentsOverview, adminEnableApplePay, cancelRaceTicket } from "@/lib/payments.functions";
+
+function AccountingExport() {
+  const prev = new Date(); prev.setDate(1); prev.setMonth(prev.getMonth() - 1);
+  const [month, setMonth] = useState(`${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, "0")}`);
+  const [busy, setBusy] = useState(false);
+  async function run() {
+    if (busy || !/^\d{4}-\d{2}$/.test(month)) return;
+    setBusy(true);
+    try {
+      const r = await getAccountingExport({ data: { accessToken: (await accessToken()) ?? "", month } });
+      if (!r.ok) { toast.error(r.error); return; }
+      const body = [r.columns.join(","), ...r.rows.map((row: any) => r.columns.map((c) => csvCell(row[c])).join(","))].join("\n");
+      const a = document.createElement("a");
+      const url = URL.createObjectURL(new Blob(["\uFEFF" + body], { type: "text/csv;charset=utf-8" }));
+      a.href = url; a.download = `trackly-accounting-${month}.csv`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      if (r.rows.length === 0) toast("No rows for this month");
+    } catch { toast.error("Export failed"); } finally { setBusy(false); }
+  }
+  return (
+    <section className="bg-card border border-border rounded-xl p-3 space-y-2">
+      <h3 className="text-sm font-semibold">Accounting export</h3>
+      <div className="flex gap-2 flex-wrap items-center">
+        <input type="month" className="input-field max-w-[200px]" value={month} onChange={(e) => setMonth(e.target.value)} />
+        <button className={btn} onClick={run} disabled={busy} style={busy ? { opacity: 0.6 } : undefined}>{busy ? "Preparing…" : "Download CSV"}</button>
+      </div>
+    </section>
+  );
+}
 
 function Payments() {
   const [d, setD] = useState<any>(null);
@@ -46,6 +77,7 @@ function Payments() {
           <div key={k as string} className="bg-card border border-border rounded-xl p-3"><p className="text-[11px] text-muted-foreground">{k}</p><p className="font-semibold">{e(v as number)}</p></div>
         ))}
       </div>
+      <AccountingExport />
       <div className="flex gap-2 flex-wrap">
         <button className={btn} onClick={csv}>CSV export</button>
         <button className={btn} onClick={applePay}>Enable Apple Pay domain</button>
