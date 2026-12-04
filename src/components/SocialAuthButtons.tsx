@@ -12,11 +12,11 @@ export function SocialAuthButtons({ redirect }: { redirect?: string }) {
 
   async function go(provider: "google" | "apple") {
     setBusy(provider);
-    try { sessionStorage.setItem(OAUTH_REDIRECT_KEY, redirect ?? "/home"); } catch {}
+    try { sessionStorage.setItem(OAUTH_REDIRECT_KEY, redirect && /^\/(?![\/\\])[^\\]*$/.test(redirect) ? redirect : "/home"); } catch {}
     const res = await lovable.auth.signInWithOAuth(provider, { redirect_uri: `${window.location.origin}/login` });
     if (res.error) { setBusy(null); toast.error(res.error.message || t("auth.oauthFailed")); return; }
     if ((res as any).redirected) return;
-    window.location.assign(redirect ?? "/home");
+    window.location.assign(redirect && /^\/(?![\/\\])[^\\]*$/.test(redirect) ? redirect : "/home");
   }
 
   return (

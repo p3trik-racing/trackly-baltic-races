@@ -10,7 +10,7 @@ import { SocialAuthButtons, OAUTH_REDIRECT_KEY } from "@/components/SocialAuthBu
 export const Route = createFileRoute("/login")({
   validateSearch: (s: Record<string, unknown>): { redirect?: string } => {
     const r = s.redirect;
-    return typeof r === "string" && r.startsWith("/") && !r.startsWith("//") ? { redirect: r } : {};
+    return typeof r === "string" && /^\/(?![\/\\])[^\\]*$/.test(r) ? { redirect: r } : {};
   },
   head: () => ({ meta: [
     { title: "Log in — Trackly" },
@@ -40,7 +40,7 @@ function LoginPage() {
     if (!stored) return;
     const forward = () => {
       try { sessionStorage.removeItem(OAUTH_REDIRECT_KEY); } catch {}
-      const dest = stored && stored.startsWith("/") && !stored.startsWith("//") ? stored : "/home";
+      const dest = stored && /^\/(?![\/\\])[^\\]*$/.test(stored) ? stored : "/home";
       window.location.assign(dest);
     };
     supabase.auth.getSession().then(({ data }) => { if (data.session) forward(); });

@@ -101,10 +101,10 @@ export async function confirmSlotPayment(id: string, userId: string, piId: strin
   const { data: ex } = await supabaseAdmin.from("slot_bookings").select("user_id,payment_status,stripe_payment_intent_id").eq("id", id).maybeSingle();
   if (ex && ex.user_id === userId && ex.payment_status === "paid" && ex.stripe_payment_intent_id === piId) return { ok: true };
   const { b, total } = await loadSlotBooking(id, userId);
+  if (!/^pi_[A-Za-z0-9]{1,60}$/.test(piId)) throw new Error("Payment could not be verified");
   const pi = await stripe(`/payment_intents/${encodeURIComponent(piId)}`);
-  if (pi.status !== "succeeded") throw new Error("Payment not completed");
-  if (pi.currency !== "eur" || pi.amount !== cents(total)) throw new Error("Payment amount mismatch");
-  if (pi.metadata?.kind !== "slot" || pi.metadata?.slot_booking_id !== b.id || pi.metadata?.user_id !== userId) throw new Error("Payment does not match this booking");
+  if (pi.metadata?.kind !== "slot" || pi.metadata?.slot_booking_id !== b.id || pi.metadata?.user_id !== userId
+    || pi.status !== "succeeded" || pi.currency !== "eur" || pi.amount !== cents(total)) throw new Error("Payment could not be verified");
   const upd: any = { payment_status: "paid", paid_at: new Date().toISOString(), stripe_payment_intent_id: piId };
   if (b.kind === "whole") upd.status = "confirmed";
   const { error } = await supabaseAdmin.from("slot_bookings").update(upd).eq("id", id).eq("payment_status", "pending");
@@ -142,10 +142,10 @@ export async function confirmTicketPayment(id: string, userId: string, piId: str
   const { data: ex } = await supabaseAdmin.from("race_tickets").select("user_id,payment_status,stripe_payment_intent_id").eq("id", id).maybeSingle();
   if (ex && ex.user_id === userId && ex.payment_status === "paid" && ex.stripe_payment_intent_id === piId) return { ok: true };
   const { tk, tt, total } = await loadTicket(id, userId);
+  if (!/^pi_[A-Za-z0-9]{1,60}$/.test(piId)) throw new Error("Payment could not be verified");
   const pi = await stripe(`/payment_intents/${encodeURIComponent(piId)}`);
-  if (pi.status !== "succeeded") throw new Error("Payment not completed");
-  if (pi.currency !== "eur" || pi.amount !== cents(total)) throw new Error("Payment amount mismatch");
-  if (pi.metadata?.kind !== "race_ticket" || pi.metadata?.race_ticket_id !== tk.id || pi.metadata?.user_id !== userId) throw new Error("Payment does not match this ticket");
+  if (pi.metadata?.kind !== "race_ticket" || pi.metadata?.race_ticket_id !== tk.id || pi.metadata?.user_id !== userId
+    || pi.status !== "succeeded" || pi.currency !== "eur" || pi.amount !== cents(total)) throw new Error("Payment could not be verified");
   const upd: any = { payment_status: "paid", paid_at: new Date().toISOString(), stripe_payment_intent_id: piId };
   if (tt?.kind === "spectator") upd.status = "confirmed";
   const { error } = await supabaseAdmin.from("race_tickets").update(upd).eq("id", id).eq("payment_status", "pending");

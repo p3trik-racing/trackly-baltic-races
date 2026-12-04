@@ -100,20 +100,17 @@ Deno.serve(async (req) => {
       const stripeKey = Deno.env.get("STRIPE_SECRET_KEY");
       if (!stripeKey) return json({ error: "Stripe not configured" }, 500);
 
+      if (!/^pi_[A-Za-z0-9]{1,60}$/.test(stripe_payment_intent_id)) return json({ error: "Payment could not be verified" }, 400);
       const r = await fetch(
         `https://api.stripe.com/v1/payment_intents/${encodeURIComponent(stripe_payment_intent_id)}`,
         { headers: { Authorization: `Bearer ${stripeKey}` } },
       );
       const intent = await r.json();
-      if (!r.ok) return json({ error: intent.error?.message ?? "Could not verify payment" }, 400);
-      if (intent.status !== "succeeded") return json({ error: "Payment not completed" }, 400);
-      if (String(intent.currency).toLowerCase() !== "eur") return json({ error: "Payment currency mismatch" }, 400);
-      if (Number(intent.amount) !== Math.round(total_price * 100)) {
-        return json({ error: "Payment amount mismatch" }, 400);
-      }
-      const md = intent.metadata ?? {};
-      if (md.user_id !== userId || md.event_id !== event_id || md.ticket_count !== String(tc)) {
-        return json({ error: "Payment does not match this booking" }, 400);
+      const md = intent?.metadata ?? {};
+      if (!r.ok || md.user_id !== userId || md.event_id !== event_id || md.ticket_count !== String(tc)
+        || intent.status !== "succeeded" || String(intent.currency).toLowerCase() !== "eur"
+        || Number(intent.amount) !== Math.round(total_price * 100)) {
+        return json({ error: "Payment could not be verified" }, 400);
       }
       const { data: used } = await admin
         .from("bookings")

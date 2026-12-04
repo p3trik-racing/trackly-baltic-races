@@ -44,6 +44,8 @@ export const cancelEventWithNotifications = createServerFn({ method: "POST" })
         .from("events").select("id,title,organiser_id").eq("id", data.eventId).maybeSingle();
       if (evErr || !ev) return { ok: false as const, error: "Event not found" };
       if (ev.organiser_id !== userId) return { ok: false as const, error: "Not authorised" };
+      const { data: canManage } = await userClient.rpc("can_manage_event", { _event_id: ev.id });
+      if (!canManage) return { ok: false as const, error: "Not authorised" };
 
       await supabaseAdmin.from("events").update({ status: "cancelled" }).eq("id", ev.id);
 
