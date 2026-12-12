@@ -50,6 +50,13 @@
       "when": 1797110614770,
       "tag": "0006_preview_access_gate",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797111320481,
+      "tag": "0007_add_listing_only_venue_details",
+      "breakpoints": true
     }
   ]
 }

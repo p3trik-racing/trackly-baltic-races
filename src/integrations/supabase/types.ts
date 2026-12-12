@@ -1211,12 +1211,15 @@ export type Database = {
       }
       venues: {
         Row: {
+          booking_url: string | null
           city: string | null
+          coming_soon: boolean
           country: string
           cover_image_url: string | null
           created_at: string
           description: string | null
           email: string | null
+          gallery_urls: string[]
           id: string
           location_lat: number | null
           location_lng: number | null
@@ -1224,6 +1227,7 @@ export type Database = {
           name: string
           owner_id: string | null
           phone: string | null
+          price_note: string | null
           requirements: string[]
           slug: string
           status: string
@@ -1232,12 +1236,15 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          booking_url?: string | null
           city?: string | null
+          coming_soon?: boolean
           country?: string
           cover_image_url?: string | null
           created_at?: string
           description?: string | null
           email?: string | null
+          gallery_urls?: string[]
           id?: string
           location_lat?: number | null
           location_lng?: number | null
@@ -1245,6 +1252,7 @@ export type Database = {
           name: string
           owner_id?: string | null
           phone?: string | null
+          price_note?: string | null
           requirements?: string[]
           slug: string
           status?: string
@@ -1252,12 +1260,15 @@ export type Database = {
           website?: string | null
         }
         Update: {
+          booking_url?: string | null
           city?: string | null
+          coming_soon?: boolean
           country?: string
           cover_image_url?: string | null
           created_at?: string
           description?: string | null
           email?: string | null
+          gallery_urls?: string[]
           id?: string
           location_lat?: number | null
           location_lng?: number | null
@@ -1265,6 +1276,7 @@ export type Database = {
           name?: string
           owner_id?: string | null
           phone?: string | null
+          price_note?: string | null
           requirements?: string[]
           slug?: string
           status?: string

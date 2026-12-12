@@ -1,7 +1,7 @@
 import { createFileRoute, Link, ClientOnly } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { ArrowLeft, Plus, Trash2, Upload } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, Upload, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { useLang, countryName } from "@/i18n";
@@ -82,6 +82,30 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   return <div><label className="text-xs text-muted-foreground">{label}</label><div className="mt-1">{children}</div></div>;
 }
 
+async function galleryJpeg(file: File): Promise<File> {
+  const src = URL.createObjectURL(file);
+  try {
+    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error("Invalid image"));
+      img.src = src;
+    });
+    if (!image.naturalWidth || !image.naturalHeight) throw new Error("Invalid image");
+    const scale = Math.min(1, 1920 / image.naturalWidth);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Image resize failed");
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => b ? resolve(b) : reject(new Error("Image resize failed")), "image/jpeg", 0.85));
+    return new File([blob], "gallery.jpg", { type: "image/jpeg" });
+  } finally {
+    URL.revokeObjectURL(src);
+  }
+}
+
 function VenueEditor({ venue, onDone }: { venue: any; onDone: () => void }) {
   const { user } = useAuth();
   const { t, lang } = useLang();
@@ -90,8 +114,11 @@ function VenueEditor({ venue, onDone }: { venue: any; onDone: () => void }) {
     location_lat: venue.location_lat ?? null as number | null, location_lng: venue.location_lng ?? null as number | null,
     description: venue.description ?? "", track_info: venue.track_info ?? "", website: venue.website ?? "", phone: venue.phone ?? "",
     email: venue.email ?? "", requirements: (venue.requirements ?? []) as string[], status: venue.status ?? "draft",
+    booking_url: venue.booking_url ?? "", price_note: venue.price_note ?? "", coming_soon: venue.coming_soon ?? false,
   });
   const [rules, setRules] = useState<PriceRule[]>([]);
+  const [gallery, setGallery] = useState<string[]>((venue.gallery_urls ?? []) as string[]);
+  const [galleryFiles, setGalleryFiles] = useState<{ file: File; preview: string }[]>([]);
   const [cover, setCover] = useState<string | null>(venue.cover_image_url ?? null);
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [cropSrc, setCropSrc] = useState<string | null>(null);
@@ -110,6 +137,25 @@ function VenueEditor({ venue, onDone }: { venue: any; onDone: () => void }) {
     input.click();
   }
 
+  function pickGallery() {
+    const input = document.createElement("input");
+    input.type = "file"; input.accept = "image/*"; input.multiple = true;
+    input.onchange = () => {
+      const remaining = Math.max(0, 8 - gallery.length - galleryFiles.length);
+      const files = Array.from(input.files ?? []).slice(0, remaining).map((file) => ({ file, preview: URL.createObjectURL(file) }));
+      setGalleryFiles((items) => [...items, ...files]);
+    };
+    input.click();
+  }
+
+  function changeBookingUrl(value: string) {
+    set("booking_url", value);
+    if (!venue.id && value.trim()) setRules((rs) => {
+      const r = rs[0];
+      return rs.length === 1 && r && r.days.join(",") === "1,2,3,4,5" && r.start_time === "09:00" && r.end_time === "20:00" && r.price_per_hour === 200 ? [] : rs;
+    });
+  }
+
   async function save() {
     if (!user || !f.name.trim()) return toast.error(t("organiser.post.required"));
     if (f.status === "live" && (f.location_lat == null || f.location_lng == null)) return toast.error(t("organiser.post.pinRequired"));
@@ -120,11 +166,27 @@ function VenueEditor({ venue, onDone }: { venue: any; onDone: () => void }) {
       const { error } = await supabase.storage.from("event-covers").upload(path, coverFile);
       if (!error) coverUrl = supabase.storage.from("event-covers").getPublicUrl(path).data.publicUrl;
     }
+    const galleryUrls = [...gallery];
+    for (let i = 0; i < galleryFiles.length; i++) {
+      const item = galleryFiles[i];
+      if (!item) continue;
+      try {
+        const file = await galleryJpeg(item.file);
+        const path = `${user.id}/venue-gallery-${Date.now()}-${i}.jpg`;
+        const { error } = await supabase.storage.from("event-covers").upload(path, file, { contentType: "image/jpeg" });
+        if (error) { setBusy(false); return toast.error(error.message); }
+        galleryUrls.push(supabase.storage.from("event-covers").getPublicUrl(path).data.publicUrl);
+      } catch {
+        setBusy(false);
+        return toast.error(t("mytracks.photoUploadFailed"));
+      }
+    }
     const payload = {
-      ...f, name: f.name.trim(), cover_image_url: coverUrl,
+      ...f, name: f.name.trim(), cover_image_url: coverUrl, gallery_urls: galleryUrls,
       location_lat: f.location_lat, location_lng: f.location_lng,
       city: f.city || null, location_name: f.location_name || null, description: f.description || null, track_info: f.track_info || null,
       website: f.website || null, phone: f.phone || null, email: f.email || null,
+      booking_url: f.booking_url.trim() || null, price_note: f.price_note.trim() || null,
     };
     const res = venue.id
       ? await supabase.from("venues").update(payload).eq("id", venue.id).select("id").single()
@@ -169,12 +231,23 @@ function VenueEditor({ venue, onDone }: { venue: any; onDone: () => void }) {
       </div>
       <Field label={t("organiser.post.description")}><textarea className="input-field py-3" style={{ height: "auto" }} rows={3} value={f.description} onChange={(e) => set("description", e.target.value)} /></Field>
       <Field label={t("tracks.trackInfo")}><textarea className="input-field py-3" style={{ height: "auto" }} rows={3} placeholder={t("mytracks.trackInfoPh")} value={f.track_info} onChange={(e) => set("track_info", e.target.value)} /></Field>
+      <Field label={t("mytracks.priceNote")}><textarea className="input-field py-3" style={{ height: "auto" }} rows={3} value={f.price_note} onChange={(e) => set("price_note", e.target.value)} /></Field>
       <div className="grid grid-cols-1 gap-3">
         <Field label={t("auth.signup.phone")}><input className="input-field" value={f.phone} onChange={(e) => set("phone", e.target.value)} /></Field>
       </div>
       <Field label={t("mytracks.bookingEmails")}><input className="input-field" type="email" value={f.email} onChange={(e) => set("email", e.target.value)} /></Field>
       <p className="text-xs text-muted-foreground -mt-2">{t("mytracks.bookingEmailsHint")}</p>
       <Field label={t("tracks.website")}><input className="input-field" value={f.website} onChange={(e) => set("website", e.target.value)} placeholder="https://" /></Field>
+      <div>
+        <Field label={t("mytracks.bookingUrl")}><input className="input-field" type="url" value={f.booking_url} onChange={(e) => changeBookingUrl(e.target.value)} placeholder="https://" /></Field>
+        <p className="mt-1 text-xs text-muted-foreground">{t("mytracks.bookingUrlHint")}</p>
+      </div>
+      <button type="button" role="switch" aria-checked={f.coming_soon} onClick={() => set("coming_soon", !f.coming_soon)} className="flex w-full items-center justify-between rounded-xl border border-border bg-card p-3 text-left">
+        <span className="text-sm">{t("tracks.comingSoon")}</span>
+        <span className={`relative h-6 w-11 rounded-full transition-colors ${f.coming_soon ? "bg-accent" : "bg-input"}`}>
+          <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-background transition-transform ${f.coming_soon ? "translate-x-[22px]" : "translate-x-0.5"}`} />
+        </span>
+      </button>
       <div>
         <p className="text-xs text-muted-foreground mb-2">{t("organiser.post.requirements")}</p>
         <div className="flex flex-wrap gap-2">
@@ -191,6 +264,28 @@ function VenueEditor({ venue, onDone }: { venue: any; onDone: () => void }) {
           <span className="text-sm text-muted-foreground">{cover ? t("organiser.post.replaceCover") : t("organiser.post.uploadCover")}</span>
         </button>
       </Field>
+      <div className="space-y-2">
+        <button type="button" onClick={pickGallery} disabled={gallery.length + galleryFiles.length >= 8} className="flex w-full items-center gap-3 rounded-xl border border-border bg-card p-3 text-left disabled:opacity-60">
+          <Upload size={20} className="text-muted-foreground" />
+          <span className="text-sm text-muted-foreground">{t("mytracks.morePhotos")} ({gallery.length + galleryFiles.length}/8)</span>
+        </button>
+        {(gallery.length > 0 || galleryFiles.length > 0) && (
+          <div className="grid grid-cols-4 gap-2">
+            {gallery.map((url, i) => (
+              <div key={url} className="relative">
+                <img src={url} alt="" loading="lazy" width={240} height={240} className="aspect-square w-full rounded-lg object-cover" />
+                <button type="button" aria-label={t("mytracks.removePhoto")} onClick={() => setGallery((items) => items.filter((_, j) => j !== i))} className="absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-full bg-background/90"><X size={14} /></button>
+              </div>
+            ))}
+            {galleryFiles.map((item, i) => (
+              <div key={item.preview} className="relative">
+                <img src={item.preview} alt="" width={240} height={240} className="aspect-square w-full rounded-lg object-cover" />
+                <button type="button" aria-label={t("mytracks.removePhoto")} onClick={() => { URL.revokeObjectURL(item.preview); setGalleryFiles((items) => items.filter((_, j) => j !== i)); }} className="absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-full bg-background/90"><X size={14} /></button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       <section className="space-y-2">
         <h2 className="text-base font-semibold">{t("tracks.prices")}</h2>

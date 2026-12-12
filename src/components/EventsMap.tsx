@@ -7,6 +7,11 @@ import type { UpcomingEvent } from "@/lib/upcoming-events";
 import { useTheme } from "@/lib/theme-context";
 
 export interface Cluster { key: string; lat: number; lng: number; events: UpcomingEvent[] }
+export interface MapVenue {
+  id: string; slug: string; name: string; city: string | null; cover_image_url: string | null;
+  location_lat: number; location_lng: number; coming_soon: boolean;
+}
+const NO_VENUES: MapVenue[] = [];
 
 export function clusterEvents(events: UpcomingEvent[]): Cluster[] {
   const map = new Map<string, Cluster>();
@@ -23,8 +28,9 @@ export function clusterEvents(events: UpcomingEvent[]): Cluster[] {
 import { mapStyle, useMapKind } from "@/lib/map-style";
 import { MapStyleToggle } from "@/components/MapStyleToggle";
 
-export default function EventsMap({ events, selected, onSelect }: {
+export default function EventsMap({ events, selected, onSelect, venues = NO_VENUES, selectedVenue = null, onSelectVenue }: {
   events: UpcomingEvent[]; selected: string | null; onSelect: (key: string | null) => void;
+  venues?: MapVenue[]; selectedVenue?: string | null; onSelectVenue?: (id: string | null) => void;
 }) {
   const { t } = useLang();
   const { theme } = useTheme();
@@ -33,9 +39,12 @@ export default function EventsMap({ events, selected, onSelect }: {
   const [map, setMap] = useState<maplibregl.Map | null>(null);
   const [styleRevision, setStyleRevision] = useState(0);
   const markersRef = useRef<maplibregl.Marker[]>([]);
+  const venueMarkersRef = useRef<maplibregl.Marker[]>([]);
   const userMarkerRef = useRef<maplibregl.Marker | null>(null);
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
+  const onSelectVenueRef = useRef(onSelectVenue);
+  onSelectVenueRef.current = onSelectVenue;
   const [kind, setKind] = useMapKind();
   const currentStyleRef = useRef(`${kind}:${theme}`);
 
@@ -72,6 +81,8 @@ export default function EventsMap({ events, selected, onSelect }: {
     return () => {
       markersRef.current.forEach((marker) => marker.remove());
       markersRef.current = [];
+      venueMarkersRef.current.forEach((marker) => marker.remove());
+      venueMarkersRef.current = [];
       userMarkerRef.current?.remove();
       userMarkerRef.current = null;
       instance.remove();
@@ -86,6 +97,8 @@ export default function EventsMap({ events, selected, onSelect }: {
     // Style changes clear map layers. Refresh the markers once the new style is ready.
     markersRef.current.forEach((marker) => marker.remove());
     markersRef.current = [];
+    venueMarkersRef.current.forEach((marker) => marker.remove());
+    venueMarkersRef.current = [];
     map.setStyle(mapStyle(kind, theme));
   }, [map, theme, kind]);
 
@@ -113,6 +126,26 @@ export default function EventsMap({ events, selected, onSelect }: {
       markersRef.current = [];
     };
   }, [map, clusters, selected, t, styleRevision]);
+
+  useEffect(() => {
+    if (!map) return;
+    venueMarkersRef.current = venues.map((venue) => {
+      const el = document.createElement("button");
+      el.type = "button";
+      el.className = `mr-venue-pin${venue.coming_soon ? " mr-venue-pin-coming" : ""}${selectedVenue === venue.id ? " mr-venue-pin-active" : ""}`;
+      el.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></svg>';
+      el.title = venue.name;
+      el.setAttribute("aria-label", venue.name);
+      el.addEventListener("click", () => onSelectVenueRef.current?.(venue.id));
+      return new maplibregl.Marker({ element: el, anchor: "center", offset: [0, 26] })
+        .setLngLat([Number(venue.location_lng), Number(venue.location_lat)])
+        .addTo(map);
+    });
+    return () => {
+      venueMarkersRef.current.forEach((marker) => marker.remove());
+      venueMarkersRef.current = [];
+    };
+  }, [map, venues, selectedVenue, styleRevision]);
 
   return (
     <div className="relative h-full w-full">

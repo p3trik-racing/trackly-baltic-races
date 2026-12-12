@@ -7,6 +7,8 @@ import { ViewToggle } from "@/components/ViewToggle";
 import { DirectionsDrawer } from "@/components/EventDrawers";
 import { eventCover } from "@/lib/event-cover";
 import { X } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import type { MapVenue } from "@/components/EventsMap";
 
 const EventsMap = lazy(() => import("@/components/EventsMap"));
 
@@ -27,15 +29,23 @@ const keyOf = (e: UpcomingEvent) => `${Number(e.location_lat).toFixed(5)},${Numb
 function MapPage() {
   const [events, setEvents] = useState<UpcomingEvent[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
+  const [venues, setVenues] = useState<MapVenue[]>([]);
+  const [selectedVenueId, setSelectedVenueId] = useState<string | null>(null);
   const [dirEvent, setDirEvent] = useState<UpcomingEvent | null>(null);
   const { t, lang } = useLang();
 
-  useEffect(() => { fetchUpcomingEvents().then(setEvents); }, []);
+  useEffect(() => {
+    fetchUpcomingEvents().then(setEvents);
+    supabase.from("venues").select("id,slug,name,city,cover_image_url,location_lat,location_lng,coming_soon")
+      .eq("status", "live").not("location_lat", "is", null).not("location_lng", "is", null)
+      .then(({ data }) => setVenues((data as MapVenue[] | null) ?? []));
+  }, []);
 
   const selectedEvents = useMemo(
     () => (selected ? events.filter((e) => e.location_lat != null && e.location_lng != null && keyOf(e) === selected) : []),
     [events, selected],
   );
+  const selectedVenue = venues.find((v) => v.id === selectedVenueId) ?? null;
 
   return (
     <main className="container-app relative px-0" style={{ height: "calc(100dvh - 72px)" }}>
@@ -44,7 +54,8 @@ function MapPage() {
       </div>
       <ClientOnly fallback={<div className="h-full flex items-center justify-center text-muted-foreground text-sm">{t("map.loading")}</div>}>
         <Suspense fallback={<div className="h-full flex items-center justify-center text-muted-foreground text-sm">{t("map.loading")}</div>}>
-          <EventsMap events={events} selected={selected} onSelect={setSelected} />
+          <EventsMap events={events} selected={selected} onSelect={(key) => { setSelected(key); setSelectedVenueId(null); }}
+            venues={venues} selectedVenue={selectedVenueId} onSelectVenue={(id) => { setSelectedVenueId(id); setSelected(null); }} />
         </Suspense>
       </ClientOnly>
 
@@ -85,6 +96,33 @@ function MapPage() {
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+      {selectedVenue && (
+        <div className="absolute bottom-3 left-3 right-3 z-[500] bg-card border border-border rounded-2xl shadow-xl">
+          <div className="flex items-center justify-end px-4 pt-3">
+            <button aria-label={t("common.close")} onClick={() => setSelectedVenueId(null)} className="text-muted-foreground"><X size={16} /></button>
+          </div>
+          <div className="p-3 pt-0 space-y-2.5">
+            <div className="flex gap-3">
+              <img src={eventCover("track_days", selectedVenue.cover_image_url)} alt={selectedVenue.name} width={160} height={160} className="w-20 h-20 rounded-xl object-cover shrink-0" />
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <h3 className="font-semibold text-sm leading-tight line-clamp-2">{selectedVenue.name}</h3>
+                {selectedVenue.city && <p className="text-xs text-muted-foreground truncate">{selectedVenue.city}</p>}
+                {selectedVenue.coming_soon && <p className="text-xs font-medium text-accent">{t("tracks.comingSoon")}</p>}
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <Link to="/tracks/$slug" params={{ slug: selectedVenue.slug }}
+                className="flex-1 h-10 rounded-xl text-sm font-semibold flex items-center justify-center bg-primary text-primary-foreground">
+                {t("map.viewTrack")}
+              </Link>
+              <a href={`https://www.google.com/maps/dir/?api=1&destination=${selectedVenue.location_lat},${selectedVenue.location_lng}`} target="_blank" rel="noopener noreferrer"
+                className="flex-1 h-10 rounded-xl text-sm font-medium border border-border bg-background flex items-center justify-center">
+                {t("common.directions")}
+              </a>
+            </div>
           </div>
         </div>
       )}

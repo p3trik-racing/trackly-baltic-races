@@ -5,10 +5,10 @@ import { formatDate } from "@/lib/format";
 import { eventCover } from "@/lib/event-cover";
 import { eur } from "@/lib/tracks";
 
-export interface VenueCard { id: string; slug: string; name: string; city: string | null; country: string; cover_image_url: string | null; from: number | null; next: string | null }
+export interface VenueCard { id: string; slug: string; name: string; city: string | null; country: string; cover_image_url: string | null; booking_url: string | null; price_note: string | null; gallery_urls: string[]; coming_soon: boolean; from: number | null; next: string | null }
 
 export async function loadVenueCards(limit?: number): Promise<VenueCard[]> {
-  let q = supabase.from("venues").select("id,slug,name,city,country,cover_image_url").eq("status", "live").order("name");
+  let q = supabase.from("venues").select("id,slug,name,city,country,cover_image_url,booking_url,price_note,gallery_urls,coming_soon").eq("status", "live").order("name");
   if (limit) q = q.limit(limit);
   const { data: vs } = await q;
   const list = vs ?? [];
@@ -29,7 +29,10 @@ export function VenueCardView({ v, compact }: { v: VenueCard; compact?: boolean 
   const { t, lang } = useLang();
   return (
     <Link to="/tracks/$slug" params={{ slug: v.slug }} className={`block bg-card border border-border rounded-2xl overflow-hidden ${compact ? "w-64" : ""}`}>
-      <img src={eventCover("track_days", v.cover_image_url)} alt="" className="w-full h-32 object-cover" />
+      <div className="relative">
+        <img src={eventCover("track_days", v.cover_image_url)} alt="" loading="lazy" width={512} height={256} className="w-full h-32 object-cover" />
+        {v.coming_soon && <span className="absolute top-2 right-2 rounded-full bg-accent px-2.5 py-1 text-[11px] font-medium text-accent-foreground">{t("tracks.comingSoon")}</span>}
+      </div>
       <div className="p-3 space-y-0.5">
         <p className="font-medium truncate">{v.name}</p>
         <p className="text-xs text-muted-foreground">{[v.city, countryName(t, v.country)].filter(Boolean).join(" · ")}</p>

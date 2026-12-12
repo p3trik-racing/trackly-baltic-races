@@ -3,3 +3,5 @@ Keep share-image and page URL metadata in leaf route heads, not the root head, s
 - MapLibre map (src/components/EventsMap.tsx) is lazy-loaded behind ClientOnly because its WebGL and DOM APIs require a browser.
 - UI copy lives in `src/i18n/en.ts` (flat dotted keys) and is read via `useLang().t()` from `src/i18n/index.tsx`; ru/lv are partial and fall back to EN — keeps all languages in one no-dependency system.
 - MapLibre uses OpenFreeMap vector dark/positron styles for crisp, key-free map tiles in both themes.
+- Listing-only venue metadata stays on `public.venues`; `booking_url` and `coming_soon` hide only the public availability UI and must not change slot booking flows.
+- Venue map markers use separate selection state and a pixel offset from event clusters so pins sharing coordinates remain independently selectable.
