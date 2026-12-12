@@ -719,6 +719,7 @@ export const en = {
   "mytracks.name": "Track name",
   "mytracks.bookingUrl": "Booking link (own website)",
   "mytracks.bookingUrlHint": "If set, drivers book on your website and Trackly slots are hidden.",
+  "mytracks.bookingUrlInvalid": "Enter a valid website address, such as https://example.com/book.",
   "mytracks.priceNote": "Price info",
   "mytracks.morePhotos": "More photos",
   "mytracks.removePhoto": "Remove photo",

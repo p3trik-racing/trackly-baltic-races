@@ -669,6 +669,7 @@ export const ru: Partial<Record<keyof typeof en, string>> = {
   "mytracks.name": "Название трека",
   "mytracks.bookingUrl": "Ссылка для бронирования (свой сайт)",
   "mytracks.bookingUrlHint": "Если указана, водители бронируют на вашем сайте, а слоты Trackly скрыты.",
+  "mytracks.bookingUrlInvalid": "Введите корректный адрес сайта, например https://example.com/book.",
   "mytracks.priceNote": "Цены",
   "mytracks.morePhotos": "Ещё фото",
   "mytracks.removePhoto": "Удалить фото",

@@ -5,3 +5,4 @@
 - [x] Add venue pins and track cards to the map.
 - [x] Add organiser listing and gallery controls.
 - [x] Validate the changes and commit them.
+- [x] Validate external booking links and keep availability visible for invalid links.

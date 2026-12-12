@@ -669,6 +669,7 @@ export const lv: Partial<Record<keyof typeof en, string>> = {
   "mytracks.name": "Trases nosaukums",
   "mytracks.bookingUrl": "Rezervācijas saite (sava mājaslapa)",
   "mytracks.bookingUrlHint": "Ja norādīta, braucēji rezervē jūsu mājaslapā un Trackly laiki netiek rādīti.",
+  "mytracks.bookingUrlInvalid": "Ievadi derīgu mājaslapas adresi, piemēram, https://example.com/book.",
   "mytracks.priceNote": "Cenu info",
   "mytracks.morePhotos": "Vairāk foto",
   "mytracks.removePhoto": "Noņemt foto",

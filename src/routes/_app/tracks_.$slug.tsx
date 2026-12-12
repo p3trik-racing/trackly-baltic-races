@@ -8,7 +8,7 @@ import { eventCover } from "@/lib/event-cover";
 import { SlotCalendar } from "@/components/SlotCalendar";
 import { SplitProgress } from "@/components/SplitProgress";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { daysLabel, eur, hhmm, perSpot, type PriceRule, type Slot } from "@/lib/tracks";
+import { daysLabel, eur, externalBookingUrl, hhmm, perSpot, type PriceRule, type Slot } from "@/lib/tracks";
 
 export const Route = createFileRoute("/_app/tracks_/$slug")({
   head: () => ({ meta: [
@@ -61,15 +61,9 @@ function VenuePage() {
 
   const go = (id: string, action?: "whole" | "split" | "join") => navigate({ to: "/track-slot/$id", params: { id }, search: action ? { action } : {} });
   const gallery = ((v.gallery_urls ?? []) as unknown[]).filter((url): url is string => typeof url === "string" && !!url);
-  const booking = (() => {
-    if (!v.booking_url) return null;
-    try {
-      const url = new URL(v.booking_url);
-      if (url.protocol !== "https:" && url.protocol !== "http:") return null;
-      return { href: url.href, host: url.hostname.replace(/^www\./, "") };
-    } catch { return null; }
-  })();
-  const hideAvailability = Boolean(v.booking_url || v.coming_soon);
+  const bookingUrl = externalBookingUrl(v.booking_url);
+  const booking = bookingUrl ? { href: bookingUrl.href, host: bookingUrl.hostname.replace(/^www\./, "") } : null;
+  const hideAvailability = Boolean(booking || v.coming_soon);
 
   return (
     <main className="container-app py-6 space-y-5">
@@ -118,7 +112,7 @@ function VenuePage() {
           <p className="text-xs text-muted-foreground">{t("tracks.externalBooking")}</p>
         </div>
       )}
-      {v.coming_soon && !v.booking_url && <p className="text-sm text-muted-foreground">{t("tracks.openingSoon")}</p>}
+      {v.coming_soon && !booking && <p className="text-sm text-muted-foreground">{t("tracks.openingSoon")}</p>}
 
       {v.price_note && (
         <section className="bg-card border border-border rounded-2xl p-4 space-y-1.5">

@@ -12,7 +12,7 @@ import { formatDate } from "@/lib/format";
 import { ImageCropModal } from "@/components/ImageCropModal";
 import { PlaceSearch } from "@/components/PlaceSearch";
 import { SlotCalendar } from "@/components/SlotCalendar";
-import { calcPrice, dayName, eur, hhmm, payLabel, VENUE_REQS, type PriceRule, type Slot } from "@/lib/tracks";
+import { calcPrice, dayName, eur, externalBookingUrl, hhmm, payLabel, VENUE_REQS, type PriceRule, type Slot } from "@/lib/tracks";
 
 const LocationPickerMap = lazy(() => import("@/components/LocationPickerMap"));
 
@@ -159,6 +159,8 @@ function VenueEditor({ venue, onDone }: { venue: any; onDone: () => void }) {
   async function save() {
     if (!user || !f.name.trim()) return toast.error(t("organiser.post.required"));
     if (f.status === "live" && (f.location_lat == null || f.location_lng == null)) return toast.error(t("organiser.post.pinRequired"));
+    const bookingUrl = externalBookingUrl(f.booking_url);
+    if (f.booking_url.trim() && !bookingUrl) return toast.error(t("mytracks.bookingUrlInvalid"));
     setBusy(true);
     let coverUrl = cover;
     if (coverFile) {
@@ -186,7 +188,7 @@ function VenueEditor({ venue, onDone }: { venue: any; onDone: () => void }) {
       location_lat: f.location_lat, location_lng: f.location_lng,
       city: f.city || null, location_name: f.location_name || null, description: f.description || null, track_info: f.track_info || null,
       website: f.website || null, phone: f.phone || null, email: f.email || null,
-      booking_url: f.booking_url.trim() || null, price_note: f.price_note.trim() || null,
+      booking_url: bookingUrl?.href ?? null, price_note: f.price_note.trim() || null,
     };
     const res = venue.id
       ? await supabase.from("venues").update(payload).eq("id", venue.id).select("id").single()

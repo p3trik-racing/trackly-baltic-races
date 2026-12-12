@@ -11,6 +11,19 @@ export const perSpot = (s: Pick<Slot, "per_spot_price" | "price_total" | "max_ca
   Math.ceil(Number(s.per_spot_price ?? Number(s.price_total) / Math.max(1, s.max_cars)) * 100) / 100;
 export const eur = (n: number) => `€${Number(n).toFixed(Number(n) % 1 ? 2 : 0)}`;
 
+/** Normalizes a venue's external booking link; only HTTP(S) URLs are allowed. */
+export function externalBookingUrl(value: unknown): URL | null {
+  if (typeof value !== "string" || !value.trim()) return null;
+  const trimmed = value.trim();
+  if (/^[a-z][a-z\d+.-]*:/i.test(trimmed) && !/^https?:\/\//i.test(trimmed)) return null;
+  try {
+    const url = new URL(/^https?:\/\//i.test(trimmed) ? trimmed : trimmed.startsWith("//") ? `https:${trimmed}` : `https://${trimmed}`);
+    return (url.protocol === "https:" || url.protocol === "http:") && url.hostname ? url : null;
+  } catch {
+    return null;
+  }
+}
+
 const LOCALES: Record<string, string> = { en: "en-GB", ru: "ru-RU", lv: "lv-LV" };
 /** ISO weekday 1=Mon..7=Sun, localised short name. */
 export function dayName(iso: number, lang: string) {
