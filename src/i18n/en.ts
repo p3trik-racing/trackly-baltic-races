@@ -22,6 +22,13 @@ export const en = {
   "common.logIn": "Log In",
   "common.language": "Language",
 
+  // private preview lock
+  "lock.title": "Coming soon",
+  "lock.body": "Trackly is in private preview. Enter your access code to continue.",
+  "lock.code": "Access code",
+  "lock.enter": "Enter",
+  "lock.wrongCode": "Wrong code",
+
   // splash
   "splash.tagline": "Book the track. Split the bill.",
   "splash.browse": "Browse events without signing up →",

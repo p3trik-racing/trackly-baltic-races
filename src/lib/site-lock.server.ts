@@ -1,0 +1,46 @@
+import { createHash, timingSafeEqual } from "node:crypto";
+import { getRequest, setResponseHeader } from "@tanstack/react-start/server";
+import { SITE_LOCKED } from "./site-lock";
+
+const ACCESS_CODE_SHA256 = "2d030fa21414f2b9476a13786868e9b6c2e9a627ba59dbf216904b39c09294cd";
+// sha256(`${ACCESS_CODE_SHA256}|trackly-private-preview-cookie-v1`)
+const ACCESS_COOKIE_TOKEN = "d475dd18c81bb5fdab5414c200895005c9a039a4ea26a61d4558952117c02013";
+const COOKIE_NAME = "trackly_access";
+
+function sha256(value: string) {
+  return createHash("sha256").update(value, "utf8").digest();
+}
+
+function matches(expected: string, actual: string) {
+  return timingSafeEqual(sha256(expected), sha256(actual));
+}
+
+function hasValidAccessCookie(request: Request) {
+  const cookies = request.headers.get("cookie") ?? "";
+  for (const part of cookies.split(";")) {
+    const [name, ...value] = part.trim().split("=");
+    if (name === COOKIE_NAME && matches(ACCESS_COOKIE_TOKEN, value.join("="))) return true;
+  }
+  return false;
+}
+
+export function getSiteLockState() {
+  if (!SITE_LOCKED) return { locked: false as const };
+  setResponseHeader("Cache-Control", "private, no-store");
+  return { locked: !hasValidAccessCookie(getRequest()) };
+}
+
+export async function unlockWithCode(code: string) {
+  setResponseHeader("Cache-Control", "private, no-store");
+  const normalized = code.trim().toUpperCase();
+  if (!matches(ACCESS_CODE_SHA256, createHash("sha256").update(normalized, "utf8").digest("hex"))) {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    return { ok: false as const };
+  }
+
+  setResponseHeader(
+    "Set-Cookie",
+    `${COOKIE_NAME}=${ACCESS_COOKIE_TOKEN}; Path=/; Max-Age=${60 * 60 * 24 * 90}; HttpOnly; Secure; SameSite=Lax`,
+  );
+  return { ok: true as const };
+}

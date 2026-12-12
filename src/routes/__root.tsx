@@ -7,6 +7,9 @@ import { useRouterState } from "@tanstack/react-router";
 import { Toaster } from "@/components/ui/sonner";
 import { useEffect } from "react";
 import { initPwa } from "@/lib/pwa";
+import { SiteLockScreen } from "@/components/SiteLockScreen";
+import { getSiteLockStatus } from "@/lib/site-lock.functions";
+import { SITE_LOCKED, isSiteLockExemptPath } from "@/lib/site-lock";
 
 function LangSheetGate() {
   const path = useRouterState({ select: (s) => s.location.pathname });
@@ -39,11 +42,16 @@ function NotFoundComponent() {
 }
 
 export const Route = createRootRoute({
-  head: () => ({
+  loader: async ({ location }) => {
+    if (!SITE_LOCKED || isSiteLockExemptPath(location.pathname)) return { locked: false };
+    return getSiteLockStatus();
+  },
+  head: ({ loaderData }) => ({
     meta: [
       { charSet: "utf-8" },
       { name: "google", content: "notranslate" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
+      ...(loaderData?.locked ? [{ name: "robots", content: "noindex" }] : []),
       { name: "theme-color", content: "#0A0A0A" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
@@ -72,21 +80,28 @@ export const Route = createRootRoute({
     ],
   }),
   shellComponent: RootShell,
-  component: () => (
-    <ThemeProvider>
-      <LanguageProvider>
-      <AuthProvider>
-        <InAppBrowserBanner />
-        <Outlet />
-        <LangSheetGate />
-        <Toaster />
-        <PwaInit />
-      </AuthProvider>
-      </LanguageProvider>
-    </ThemeProvider>
-  ),
+  component: RootComponent,
   notFoundComponent: NotFoundComponent,
 });
+
+function RootComponent() {
+  const { locked } = Route.useLoaderData();
+  return (
+    <ThemeProvider>
+      <LanguageProvider>
+        {locked ? <SiteLockScreen /> : (
+          <AuthProvider>
+            <InAppBrowserBanner />
+            <Outlet />
+            <LangSheetGate />
+            <Toaster />
+            <PwaInit />
+          </AuthProvider>
+        )}
+      </LanguageProvider>
+    </ThemeProvider>
+  );
+}
 
 function RootShell({ children }: { children: React.ReactNode }) {
   return (
