@@ -8,6 +8,7 @@ import { formatDate } from "@/lib/format";
 import { SITE_URL } from "@/lib/site";
 import { eur } from "@/lib/tracks";
 import { QrPass } from "@/components/QrPass";
+import { ensurePreviewAccess } from "@/lib/access-token";
 import { PayItem } from "@/components/PayItem";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 
@@ -126,6 +127,7 @@ function BuySheet({ type, onClose, onDone }: { type: TicketType; onClose: () => 
     if (racer && !f.car.trim()) return toast.error(t("tickets.carRequired"));
     if (racer && !terms) return toast.error(t("slot.acceptTerms"));
     setBusy(true);
+    await ensurePreviewAccess();
     const { data, error } = await supabase.rpc("buy_race_ticket", {
       _type_id: type.id, _qty: racer ? 1 : f.qty, _name: f.name.trim(), _email: f.email.trim(), _phone: f.phone.trim(),
       _car: f.car.trim(), _class: f.cls.trim(), _licence: f.licence.trim(),

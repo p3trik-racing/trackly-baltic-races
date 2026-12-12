@@ -10,7 +10,7 @@ import { formatDate, ucFirst } from "@/lib/format";
 import { SITE_URL } from "@/lib/site";
 import { getSlotOg } from "@/lib/og.functions";
 import { sendSlotBookingEmails } from "@/lib/app-email.functions";
-import { fireAndForget, accessToken } from "@/lib/access-token";
+import { fireAndForget, accessToken, ensurePreviewAccess } from "@/lib/access-token";
 import { cancelSlotBooking } from "@/lib/payments.functions";
 import { PayItem, SlotPay } from "@/components/PayItem";
 import { ShareSheet } from "@/components/ShareSheet";
@@ -245,6 +245,7 @@ function BookSheet({ slot, mode, taken, onClose, onDone }: { slot: Slot; mode: M
     if (!f.name.trim() || !f.email.trim()) return toast.error(t("slot.fillIn"));
     if (!terms) return toast.error(t("slot.acceptTerms"));
     const common = { _slot_id: slot.id, _name: f.name.trim(), _email: f.email.trim(), _phone: f.phone.trim() };
+    await ensurePreviewAccess();
     let res;
     if (mode === "split") {
       const d = new Date(f.deadline);

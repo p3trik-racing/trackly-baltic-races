@@ -43,6 +43,13 @@
       "when": 1797110561853,
       "tag": "0005_tighten_role_slot_event_checks",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797110614770,
+      "tag": "0006_preview_access_gate",
+      "breakpoints": true
     }
   ]
 }

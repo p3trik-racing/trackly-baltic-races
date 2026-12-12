@@ -775,6 +775,7 @@ export type Database = {
           notify_followed: boolean
           notify_organiser_messages: boolean
           phone: string | null
+          preview_access: boolean
           saved_events: string[]
           show_attendance: boolean
           stripe_account_id: string | null
@@ -802,6 +803,7 @@ export type Database = {
           notify_followed?: boolean
           notify_organiser_messages?: boolean
           phone?: string | null
+          preview_access?: boolean
           saved_events?: string[]
           show_attendance?: boolean
           stripe_account_id?: string | null
@@ -828,6 +830,7 @@ export type Database = {
           notify_followed?: boolean
           notify_organiser_messages?: boolean
           phone?: string | null
+          preview_access?: boolean
           saved_events?: string[]
           show_attendance?: boolean
           stripe_account_id?: string | null
@@ -1398,6 +1401,10 @@ export type Database = {
         }[]
       }
       organiser_tax_complete: { Args: { _user_id: string }; Returns: boolean }
+      preview_lock_active: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       process_split_deadlines: {
         Args: Record<PropertyKey, never>
         Returns: number

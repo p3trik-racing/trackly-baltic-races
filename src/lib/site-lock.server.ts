@@ -52,3 +52,14 @@ export async function unlockWithCode(code: string) {
   );
   return { ok: true as const };
 }
+
+export async function grantPreviewAccess(accessToken: string) {
+  if (!SITE_LOCKED) return { ok: true as const };
+  if (!hasValidAccessCookie(getRequest())) return { ok: false as const };
+  const { userFromToken } = await import("./app-email.server");
+  const user = await userFromToken(accessToken);
+  if (!user) return { ok: false as const };
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  await supabaseAdmin.from("profiles").update({ preview_access: true } as never).eq("id", user.id);
+  return { ok: true as const };
+}
