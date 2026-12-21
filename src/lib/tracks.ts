@@ -106,3 +106,63 @@ export function codeFromScan(text: string): string {
   try { const c = new URL(text.trim()).searchParams.get("c"); if (c) return c.toUpperCase(); } catch {}
   return text.trim().toUpperCase();
 }
+
+export const SLOT_LENGTHS = [10, 15, 20, 30, 60] as const;
+const toHHMM = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+export const addDays = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+/** Every date from..to inclusive as YYYY-MM-DD; empty when the range is invalid. */
+export function dateRange(from: string, to: string): string[] {
+  const a = Date.parse(`${from}T00:00:00Z`), b = Date.parse(`${to}T00:00:00Z`);
+  if (!Number.isFinite(a) || !Number.isFinite(b) || b < a) return [];
+  const out: string[] = [];
+  for (let x = a; x <= b; x += 86400000) out.push(new Date(x).toISOString().slice(0, 10));
+  return out;
+}
+
+export interface PlannedSlot { date: string; start_time: string; end_time: string }
+/**
+ * Back-to-back slots of `length` minutes inside each price rule's hours, for every date whose
+ * weekday the rule covers. Slots overlapping an existing non-cancelled slot are skipped.
+ */
+export function planSlots(rules: PriceRule[], from: string, to: string, length: number,
+  existing: Pick<Slot, "date" | "start_time" | "end_time" | "status">[]): { rows: PlannedSlot[]; skipped: number; days: number } {
+  const rows: PlannedSlot[] = [];
+  const days = new Set<string>();
+  let skipped = 0;
+  if (!(length >= 1)) return { rows, skipped, days: 0 };
+  const taken = new Map<string, [number, number][]>();
+  for (const s of existing) {
+    if (s.status === "cancelled") continue;
+    const list = taken.get(s.date) ?? [];
+    list.push([mins(s.start_time), mins(s.end_time)]);
+    taken.set(s.date, list);
+  }
+  for (const date of dateRange(from, to)) {
+    const day = isoDay(date);
+    const busy = taken.get(date) ?? [];
+    for (const r of rules) {
+      if (!r.days.includes(day)) continue;
+      const end = mins(r.end_time);
+      for (let m = mins(r.start_time); m + length <= end; m += length) {
+        if (busy.some(([a, b]) => a < m + length && b > m)) { skipped++; continue; }
+        busy.push([m, m + length]);
+        rows.push({ date, start_time: toHHMM(m), end_time: toHHMM(m + length) });
+        days.add(date);
+      }
+    }
+  }
+  return { rows, skipped, days: days.size };
+}
+
+/** Price of one slot of `length` minutes from the first price rule that applies in the range. */
+export function slotPriceFromRules(rules: PriceRule[], from: string, to: string, length: number): number | null {
+  for (const date of dateRange(from, to)) {
+    const day = isoDay(date);
+    const r = rules.find((x) => x.days.includes(day));
+    if (!r) continue;
+    const s = mins(r.start_time);
+    const p = calcPrice(rules, date, toHHMM(s), toHHMM(s + 15));
+    return p == null ? null : Math.round((p * length) / 15 * 100) / 100;
+  }
+  return null;
+}

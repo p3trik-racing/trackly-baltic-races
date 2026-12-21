@@ -1,5 +1,5 @@
 import { createFileRoute, Link, ClientOnly } from "@tanstack/react-router";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ArrowLeft, Plus, Trash2, Upload, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -12,7 +12,8 @@ import { formatDate } from "@/lib/format";
 import { ImageCropModal } from "@/components/ImageCropModal";
 import { PlaceSearch } from "@/components/PlaceSearch";
 import { SlotCalendar } from "@/components/SlotCalendar";
-import { calcPrice, dayName, eur, externalBookingUrl, fetchAllRows, hhmm, hourlyFromUnit, PRICE_UNITS, priceUnit, unitPrice, payLabel, VENUE_REQS, type PriceRule, type Slot } from "@/lib/tracks";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { addDays, calcPrice, dateRange, dayName, planSlots, slotPriceFromRules, SLOT_LENGTHS, eur, externalBookingUrl, fetchAllRows, hhmm, hourlyFromUnit, PRICE_UNITS, priceUnit, unitPrice, payLabel, VENUE_REQS, type PriceRule, type Slot } from "@/lib/tracks";
 
 const LocationPickerMap = lazy(() => import("@/components/LocationPickerMap"));
 
@@ -126,6 +127,45 @@ function VenueEditor({ venue, onDone }: { venue: any; onDone: () => void }) {
   const [cropSrc, setCropSrc] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f, v: any) => setF((p) => ({ ...p, [k]: v }));
+  const [delOpen, setDelOpen] = useState(false);
+  const [delBusy, setDelBusy] = useState(false);
+  const [delBlocked, setDelBlocked] = useState(false);
+
+  /** True when any booking, cancelled ones included, exists on this track's slots; null on failure. */
+  async function hasBookings(): Promise<boolean | null> {
+    const { count, error } = await supabase.from("slot_bookings").select("id, venue_slots!inner(venue_id)", { count: "exact", head: true }).eq("venue_slots.venue_id", venue.id);
+    if (error || count == null) { toast.error(error?.message ?? t("mytracks.deleteFailed")); return null; }
+    return count > 0;
+  }
+
+  async function askDelete() {
+    if (delBusy) return;
+    setDelBusy(true);
+    try {
+      const has = await hasBookings();
+      if (has === null) return;
+      if (has) setDelBlocked(true); else setDelOpen(true);
+    } finally { setDelBusy(false); }
+  }
+
+  async function deleteTrack() {
+    if (delBusy) return;
+    setDelBusy(true);
+    try {
+      const has = await hasBookings();
+      if (has === null) return;
+      if (has) { setDelOpen(false); setDelBlocked(true); return; }
+      const slotsDel = await supabase.from("venue_slots").delete().eq("venue_id", venue.id);
+      if (slotsDel.error) return toast.error(slotsDel.error.message);
+      const rulesDel = await supabase.from("venue_price_rules").delete().eq("venue_id", venue.id);
+      if (rulesDel.error) return toast.error(rulesDel.error.message);
+      const { data, error } = await supabase.from("venues").delete().eq("id", venue.id).select("id");
+      if (error || !data?.length) return toast.error(error?.message ?? t("mytracks.deleteFailed"));
+      setDelOpen(false);
+      toast.success(t("mytracks.deleted"));
+      onDone();
+    } finally { setDelBusy(false); }
+  }
 
   useEffect(() => {
     if (!venue.id) { setRules([{ days: [1, 2, 3, 4, 5], start_time: "09:00", end_time: "20:00", price_per_hour: 200, label: null }]); return; }
@@ -342,6 +382,24 @@ function VenueEditor({ venue, onDone }: { venue: any; onDone: () => void }) {
         </div>
       </Field>
       <button onClick={save} disabled={busy} className="w-full h-14 rounded-xl text-sm font-semibold" style={primary}>{busy ? t("common.saving") : t("common.save")}</button>
+      {venue.id && (
+        <div className="space-y-2 pt-4 text-center">
+          <button type="button" onClick={askDelete} disabled={delBusy} className="text-sm text-destructive disabled:opacity-60">{t("mytracks.delete")}</button>
+          {delBlocked && <p role="alert" className="text-xs text-destructive">{t("mytracks.deleteBlocked")}</p>}
+          <AlertDialog open={delOpen} onOpenChange={(o) => { if (!delBusy) setDelOpen(o); }}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{t("mytracks.deleteTitle", { name: venue.name })}</AlertDialogTitle>
+                <AlertDialogDescription>{t("mytracks.deleteBody")}</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel disabled={delBusy}>{t("common.cancel")}</AlertDialogCancel>
+                <AlertDialogAction disabled={delBusy} onClick={(e) => { e.preventDefault(); deleteTrack(); }} className="bg-destructive text-destructive-foreground hover:bg-destructive/90 disabled:opacity-60">{t("mytracks.delete")}</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </div>
+      )}
       {cropSrc && <ImageCropModal imageSrc={cropSrc} aspectRatio={16 / 9}
         onConfirm={(blob) => { setCoverFile(new File([blob], "cover.jpg", { type: "image/jpeg" })); setCover(URL.createObjectURL(blob)); URL.revokeObjectURL(cropSrc); setCropSrc(null); }}
         onCancel={() => { URL.revokeObjectURL(cropSrc); setCropSrc(null); }} />}
@@ -358,6 +416,8 @@ function SlotsManager({ venue, onBack }: { venue: any; onBack: () => void }) {
   const [adding, setAdding] = useState(false);
   const [editSlot, setEditSlot] = useState<Slot | null>(null);
   const [cancelBusy, setCancelBusy] = useState<Record<string, boolean>>({});
+  const [bulk, setBulk] = useState(false);
+  const [closing, setClosing] = useState(false);
 
   const load = async () => {
     const today = new Date().toISOString().slice(0, 10);
@@ -382,16 +442,50 @@ function SlotsManager({ venue, onBack }: { venue: any; onBack: () => void }) {
     }
   }
 
+  async function closeDay() {
+    if (!day || closing) return;
+    const ids = slots.filter((s) => s.date === day && s.status === "open").map((s) => s.id);
+    if (!ids.length || !confirm(t("mytracks.closeDayPrompt", { date: formatDate(day, lang, "weekday") }))) return;
+    setClosing(true);
+    try {
+      const booked = new Set<string>();
+      for (let i = 0; i < ids.length; i += 100) {
+        const chunk = ids.slice(i, i + 100);
+        let failed: string | null = null;
+        const rows = await fetchAllRows<{ slot_id: string }>(async (from, to) => {
+          const r = await supabase.from("slot_bookings").select("slot_id").in("slot_id", chunk).neq("status", "cancelled").order("id").range(from, to);
+          if (r.error) failed = r.error.message;
+          return r;
+        });
+        if (failed) return toast.error(failed);
+        rows.forEach((r) => booked.add(r.slot_id));
+      }
+      const free = ids.filter((id) => !booked.has(id));
+      let closed = 0;
+      for (let i = 0; i < free.length; i += 100) {
+        const { data, error } = await supabase.from("venue_slots").update({ status: "cancelled" }).in("id", free.slice(i, i + 100)).eq("status", "open").select("id");
+        if (error) { toast.error(error.message); break; }
+        closed += data?.length ?? 0;
+      }
+      toast.success(t("mytracks.closeDayDone", { closed, kept: booked.size }));
+      await load();
+    } finally { setClosing(false); }
+  }
+
   const list = day ? slots.filter((s) => s.date === day) : slots.slice(0, 30);
+  const dayHasOpen = !!day && list.some((s) => s.status === "open");
   return (
     <main className="container-app py-6 space-y-4">
       <button onClick={onBack} className="inline-flex items-center gap-2 text-muted-foreground"><ArrowLeft size={18} /> {t("common.back")}</button>
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="text-[20px] font-semibold truncate">{venue.name}</h1>
-        <button onClick={() => { setEditSlot(null); setAdding(true); }} className="shrink-0 inline-flex items-center gap-1 px-3 h-10 rounded-xl text-sm font-medium" style={primary}><Plus size={16} /> {t("mytracks.addSlots")}</button>
+      <h1 className="text-[20px] font-semibold truncate">{venue.name}</h1>
+      <div className="flex flex-wrap gap-2">
+        <button onClick={() => { setEditSlot(null); setBulk(false); setAdding(true); }} className="inline-flex items-center gap-1 px-3 h-10 rounded-xl text-sm font-medium" style={primary}><Plus size={16} /> {t("mytracks.addSlots")}</button>
+        <button onClick={() => { setEditSlot(null); setAdding(false); setBulk(true); }} className="inline-flex items-center px-3 h-10 rounded-xl border border-border text-sm font-medium">{t("mytracks.bulkOpen")}</button>
       </div>
-      {(adding || editSlot) && <SlotForm venueId={venue.id} rules={rules} slot={editSlot} defaultDate={day} onDone={() => { setAdding(false); setEditSlot(null); load(); }} />}
+      {bulk && <BulkSlotForm venueId={venue.id} rules={rules} defaultDate={day} onDone={(changed) => { setBulk(false); if (changed) load(); }} />}
+      {!bulk && (adding || editSlot) && <SlotForm venueId={venue.id} rules={rules} slot={editSlot} defaultDate={day} onDone={() => { setAdding(false); setEditSlot(null); load(); }} />}
       <SlotCalendar slots={slots} selected={day} onSelect={(d) => setDay(d === day ? null : d)} />
+      {dayHasOpen && <button type="button" onClick={closeDay} disabled={closing} className="text-sm disabled:opacity-60" style={{ color: "var(--accent)" }}>{t("mytracks.closeDay")}</button>}
       {list.length === 0 ? <p className="text-sm text-muted-foreground text-center py-6">{t("tracks.noSlotsDay")}</p> : list.map((s) => (
         <div key={s.id} className="bg-card border border-border rounded-2xl overflow-hidden">
           <button onClick={() => setOpen(open === s.id ? null : s.id)} className="w-full p-3 flex justify-between gap-2 text-left">
@@ -403,7 +497,7 @@ function SlotsManager({ venue, onBack }: { venue: any; onBack: () => void }) {
           </button>
           {s.status === "open" && (
             <div className="grid grid-cols-2 border-t border-border text-xs">
-              <button onClick={() => { setAdding(false); setEditSlot(s); }} className="py-2.5 border-r border-border">{t("common.edit")}</button>
+              <button onClick={() => { setAdding(false); setBulk(false); setEditSlot(s); }} className="py-2.5 border-r border-border">{t("common.edit")}</button>
               <button disabled={!!cancelBusy[s.id]} onClick={() => cancelSlot(s)} className="py-2.5 disabled:opacity-60" style={{ color: "var(--accent)" }}>{t("mytracks.cancelSlot")}</button>
             </div>
           )}
@@ -411,6 +505,104 @@ function SlotsManager({ venue, onBack }: { venue: any; onBack: () => void }) {
         </div>
       ))}
     </main>
+  );
+}
+
+type ExistingSlot = Pick<Slot, "date" | "start_time" | "end_time" | "status">;
+/** Non-cancelled slots of a track in a date range; null when they could not all be loaded. */
+async function loadRangeSlots(venueId: string, from: string, to: string): Promise<ExistingSlot[] | null> {
+  let failed = false;
+  const rows = await fetchAllRows<ExistingSlot>(async (a, b) => {
+    const r = await supabase.from("venue_slots").select("date,start_time,end_time,status").eq("venue_id", venueId).gte("date", from).lte("date", to).neq("status", "cancelled").order("date").order("start_time").order("id").range(a, b);
+    if (r.error) failed = true;
+    return r;
+  }, 1000, 20);
+  return failed || rows.length >= 20000 ? null : rows;
+}
+
+const MAX_BULK = 5000;
+
+function BulkSlotForm({ venueId, rules, defaultDate, onDone }: { venueId: string; rules: PriceRule[]; defaultDate: string | null; onDone: (changed: boolean) => void }) {
+  const { t } = useLang();
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const start = defaultDate && defaultDate >= today ? defaultDate : today;
+  const [f, setF] = useState({ from: start, to: addDays(start, 6), length: 60, price: "", drivers: 1 });
+  const [touched, setTouched] = useState(false);
+  const [existing, setExisting] = useState<ExistingSlot[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const n = dateRange(f.from, f.to).length;
+  const rangeOk = n >= 1 && n <= 60;
+
+  const auto = rangeOk ? slotPriceFromRules(rules, f.from, f.to, f.length) : null;
+  useEffect(() => { if (!touched && auto != null) setF((p) => ({ ...p, price: String(auto) })); }, [auto, touched]);
+
+  useEffect(() => {
+    setExisting(null);
+    if (!rangeOk) return;
+    let stale = false;
+    loadRangeSlots(venueId, f.from, f.to).then((rows) => { if (!stale) setExisting(rows); });
+    return () => { stale = true; };
+  }, [venueId, f.from, f.to, rangeOk]);
+
+  const plan = useMemo(() => (existing && rangeOk ? planSlots(rules, f.from, f.to, f.length, existing) : null), [existing, rangeOk, rules, f.from, f.to, f.length]);
+  const price = Number(f.price);
+  const tooMany = !!plan && plan.rows.length > MAX_BULK;
+
+  async function save() {
+    if (busy) return;
+    if (!rangeOk) return toast.error(t("mytracks.bulkRangeInvalid"));
+    if (!rules.length) return toast.error(t("mytracks.bulkNoRules"));
+    if (f.price.trim() === "" || !(price >= 0) || !Number.isInteger(f.drivers) || f.drivers < 1) return toast.error(t("mytracks.bulkInvalid"));
+    setBusy(true);
+    let created = 0;
+    try {
+      const fresh = await loadRangeSlots(venueId, f.from, f.to);
+      if (!fresh) return toast.error(t("mytracks.bulkLoadFailed"));
+      const { rows } = planSlots(rules, f.from, f.to, f.length, fresh);
+      if (!rows.length) return toast.error(t("mytracks.bulkNothing"));
+      if (rows.length > MAX_BULK) return toast.error(t("mytracks.bulkTooMany"));
+      const total = Math.round(price * f.drivers * 100) / 100;
+      for (let i = 0; i < rows.length; i += 500) {
+        const chunk = rows.slice(i, i + 500).map((r) => ({ ...r, venue_id: venueId, min_cars: 1, max_cars: f.drivers, price_total: total, per_spot_price: price, status: "open" }));
+        const { error } = await supabase.from("venue_slots").insert(chunk);
+        if (error) { toast.error(error.message); break; }
+        created += chunk.length;
+      }
+      if (created) toast.success(t("mytracks.bulkCreated", { n: created }));
+    } finally {
+      setBusy(false);
+      if (created) onDone(true);
+    }
+  }
+
+  const preview = !rangeOk ? t("mytracks.bulkRangeInvalid") : !rules.length ? t("mytracks.bulkNoRules") : !plan ? t("mytracks.bulkLoading")
+    : tooMany ? t("mytracks.bulkTooMany")
+    : `${t("mytracks.bulkPreview", { n: plan.rows.length, days: plan.days })}${plan.skipped ? ` · ${t("mytracks.bulkSkipped", { n: plan.skipped })}` : ""}`;
+
+  return (
+    <div className="bg-card border border-border rounded-2xl p-4 space-y-3">
+      <p className="text-sm font-medium">{t("mytracks.bulkOpen")}</p>
+      <p className="text-[11px] text-muted-foreground">{t("mytracks.bulkHint")}</p>
+      <div className="grid grid-cols-2 gap-2">
+        <Field label={t("mytracks.bulkFrom")}><input className="input-field" type="date" min={today} value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></Field>
+        <Field label={t("mytracks.bulkTo")}><input className="input-field" type="date" min={f.from || today} max={f.from ? addDays(f.from, 59) : undefined} value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></Field>
+        <Field label={t("mytracks.bulkLength")}>
+          <select className="input-field" value={f.length} onChange={(e) => setF({ ...f, length: Number(e.target.value) })}>
+            {SLOT_LENGTHS.map((m) => <option key={m} value={m}>{t("mytracks.bulkMinutes", { n: m })}</option>)}
+          </select>
+        </Field>
+        <Field label={t("mytracks.bulkDrivers")}><input className="input-field" type="number" inputMode="numeric" min={1} step={1} value={f.drivers || ""} onChange={(e) => setF({ ...f, drivers: Number(e.target.value) })} /></Field>
+      </div>
+      <Field label={t("mytracks.bulkPrice")}>
+        <input className="input-field" type="number" inputMode="decimal" min={0} step="0.01" value={f.price} onChange={(e) => { setTouched(true); setF({ ...f, price: e.target.value }); }} />
+      </Field>
+      <p role="status" className="text-xs text-muted-foreground">{preview}</p>
+      <div className="flex gap-2">
+        <button onClick={() => onDone(false)} disabled={busy} className="flex-1 h-11 rounded-xl border border-border text-sm disabled:opacity-60">{t("common.cancel")}</button>
+        <button onClick={save} disabled={busy || !plan || tooMany || plan.rows.length === 0} className="flex-1 h-11 rounded-xl text-sm font-semibold disabled:opacity-60" style={primary}>{busy ? t("common.saving") : t("mytracks.bulkCreate")}</button>
+      </div>
+    </div>
   );
 }
 
