@@ -30,10 +30,27 @@ function hasValidAccessCookie(request: Request) {
   return false;
 }
 
+function isLovablePreviewHost(request: Request) {
+  const hostname = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "")
+    .split(":")[0]
+    ?.trim()
+    .toLowerCase();
+  if (!hostname) return false;
+  return (
+    (hostname.startsWith("id-preview--") && hostname.endsWith(".lovable.app")) ||
+    hostname.endsWith(".lovableproject.com") ||
+    hostname.endsWith(".sandbox.lovable.dev") ||
+    hostname === "localhost" ||
+    hostname === "127.0.0.1"
+  );
+}
+
 export function getSiteLockState() {
   if (!SITE_LOCKED) return { locked: false as const };
   setResponseHeader("Cache-Control", "private, no-store");
-  return { locked: !hasValidAccessCookie(getRequest()) };
+  const request = getRequest();
+  if (isLovablePreviewHost(request)) return { locked: false as const };
+  return { locked: !hasValidAccessCookie(request) };
 }
 
 export async function unlockWithCode(code: string) {
@@ -55,7 +72,8 @@ export async function unlockWithCode(code: string) {
 
 export async function grantPreviewAccess(accessToken: string) {
   if (!SITE_LOCKED) return { ok: true as const };
-  if (!hasValidAccessCookie(getRequest())) return { ok: false as const };
+  const request = getRequest();
+  if (!isLovablePreviewHost(request) && !hasValidAccessCookie(request)) return { ok: false as const };
   const { userFromToken } = await import("./app-email.server");
   const user = await userFromToken(accessToken);
   if (!user) return { ok: false as const };
