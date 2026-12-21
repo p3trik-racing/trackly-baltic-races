@@ -64,6 +64,13 @@
       "when": 1797866620660,
       "tag": "0008_add_venue_price_unit_minutes",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797866995277,
+      "tag": "0009_add_venue_split_and_whole_track_settings",
+      "breakpoints": true
     }
   ]
 }

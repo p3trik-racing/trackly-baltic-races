@@ -31,6 +31,7 @@ function VenuePage() {
   const [slots, setSlots] = useState<Slot[]>([]);
   const [taken, setTaken] = useState<Record<string, number>>({});
   const [day, setDay] = useState<string | null>(null);
+  const [openSlot, setOpenSlot] = useState<string | null>(null);
   const [galleryImage, setGalleryImage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -63,6 +64,11 @@ function VenuePage() {
   const bookingUrl = externalBookingUrl(v.booking_url);
   const booking = bookingUrl ? { href: bookingUrl.href, host: bookingUrl.hostname.replace(/^www\./, "") } : null;
   const hideAvailability = Boolean(booking || v.coming_soon);
+  const allowSplit = v.allow_split !== false;
+  const bookable = (s: Slot) => s.status === "open" || (s.status === "split_open" && allowSplit);
+  const phone = typeof v.phone === "string" ? v.phone.replace(/\s+/g, "") : "";
+  const wholeHref = v.whole_track_contact ? (phone ? `tel:${phone}` : v.email ? `mailto:${v.email}` : null) : null;
+  const picked = daySlots.find((s) => s.id === openSlot && bookable(s));
 
   return (
     <main className="container-app py-6 space-y-5">
@@ -134,13 +140,30 @@ function VenuePage() {
       {!hideAvailability && (
         <section className="space-y-3">
           <h2 className="text-base font-semibold">{t("tracks.availability")}</h2>
-          <SlotCalendar slots={slots} selected={day} onSelect={setDay} />
+          {wholeHref && (
+            <div className="space-y-1.5">
+              <a href={wholeHref} className="flex h-12 w-full items-center justify-center rounded-xl border border-border text-sm font-semibold">{t("tracks.bookWholeTrack")}</a>
+              <p className="text-xs text-muted-foreground">{t("tracks.wholeTrackHint")}</p>
+            </div>
+          )}
+          <SlotCalendar slots={slots} selected={day} onSelect={(d) => { setDay(d); setOpenSlot(null); }} />
           {day && (
             <div className="space-y-2">
               <p className="text-sm font-medium">{ucFirst(formatDate(day, lang, "weekday"))}</p>
-              {daySlots.length === 0 ? <p className="text-sm text-muted-foreground">{t("tracks.noSlotsDay")}</p> : daySlots.map((s) => (
-                <SlotRow key={s.id} s={s} taken={taken[s.id] ?? 0} onOpen={(a) => go(s.id, a)} />
-              ))}
+              {daySlots.length === 0 ? <p className="text-sm text-muted-foreground">{t("tracks.noSlotsDay")}</p> : (
+                <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
+                  {daySlots.map((s) => {
+                    const on = picked?.id === s.id;
+                    return (
+                      <button key={s.id} type="button" disabled={!bookable(s)} aria-pressed={on} onClick={() => setOpenSlot(on ? null : s.id)}
+                        className={`h-10 rounded-xl border text-sm font-medium disabled:opacity-40 ${on ? "border-accent bg-accent text-accent-foreground" : "border-border bg-card"}`}>
+                        {hhmm(s.start_time)}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              {picked && <SlotPanel s={picked} taken={taken[picked.id] ?? 0} allowSplit={allowSplit} onOpen={(a) => go(picked.id, a)} />}
             </div>
           )}
         </section>
@@ -155,31 +178,29 @@ function VenuePage() {
   );
 }
 
-function SlotRow({ s, taken, onOpen }: { s: Slot; taken: number; onOpen: (a?: "whole" | "split" | "join") => void }) {
+function SlotPanel({ s, taken, allowSplit, onOpen }: { s: Slot; taken: number; allowSplit: boolean; onOpen: (a: "whole" | "split" | "join") => void }) {
   const { t } = useLang();
-  const btn = "flex-1 h-10 rounded-xl text-xs font-medium";
+  const btn = "flex-1 h-11 rounded-xl text-sm font-medium";
+  const primary = { backgroundColor: "var(--accent)", color: "var(--accent-foreground)" };
   return (
     <div className="bg-card border border-border rounded-2xl p-3 space-y-2">
-      <button onClick={() => onOpen()} className="w-full text-left flex justify-between gap-2">
+      <div className="flex justify-between gap-2">
         <span>
           <span className="font-medium">{hhmm(s.start_time)}–{hhmm(s.end_time)}</span>
-          <span className="block text-xs text-muted-foreground">{t("slot.carsRange", { min: s.min_cars, max: s.max_cars })}</span>
+          {s.max_cars > 1 && <span className="block text-xs text-muted-foreground">{t("slot.carsRange", { min: s.min_cars, max: s.max_cars })}</span>}
         </span>
-        <span className="text-right">
-          <span className="font-medium">{eur(s.price_total)}</span>
-          <span className="block text-xs text-muted-foreground">{t(`slot.status.${s.status}` as any)}</span>
-        </span>
-      </button>
+        <span className="font-medium">{eur(s.price_total)}</span>
+      </div>
       {s.status === "open" && (
         <div className="flex gap-2">
-          <button className={btn} style={{ backgroundColor: "var(--accent)", color: "var(--accent-foreground)" }} onClick={() => onOpen("whole")}>{t("slot.bookWhole")}</button>
-          <button className={`${btn} border border-border`} onClick={() => onOpen("split")}>{t("slot.split")}</button>
+          <button type="button" className={btn} style={primary} onClick={() => onOpen("whole")}>{t("slot.book")}</button>
+          {allowSplit && s.max_cars > 1 && <button type="button" className={`${btn} border border-border`} onClick={() => onOpen("split")}>{t("slot.split")}</button>}
         </div>
       )}
       {s.status === "split_open" && (
         <>
           <SplitProgress s={s} taken={taken} />
-          <button className={`${btn} w-full`} style={{ backgroundColor: "var(--accent)", color: "var(--accent-foreground)" }} onClick={() => onOpen("join")}>{t("slot.join")}</button>
+          <button type="button" className={`${btn} w-full`} style={primary} onClick={() => onOpen("join")}>{t("slot.join")}</button>
         </>
       )}
     </div>

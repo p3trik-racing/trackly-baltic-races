@@ -116,6 +116,7 @@ function VenueEditor({ venue, onDone }: { venue: any; onDone: () => void }) {
     email: venue.email ?? "", requirements: (venue.requirements ?? []) as string[], status: venue.status ?? "draft",
     booking_url: venue.booking_url ?? "", price_note: venue.price_note ?? "", coming_soon: venue.coming_soon ?? false,
     price_unit_minutes: priceUnit(venue.price_unit_minutes),
+    allow_split: venue.allow_split ?? true, whole_track_contact: venue.whole_track_contact ?? false,
   });
   const [rules, setRules] = useState<PriceRule[]>([]);
   const [gallery, setGallery] = useState<string[]>((venue.gallery_urls ?? []) as string[]);
@@ -320,6 +321,18 @@ function VenueEditor({ venue, onDone }: { venue: any; onDone: () => void }) {
         <button type="button" className="text-sm text-accent" onClick={() => setRules((rs) => [...rs, { days: [6, 7], start_time: "09:00", end_time: "20:00", price_per_hour: 250, label: null }])}>{t("mytracks.addRule")}</button>
       </section>
 
+      <button type="button" role="switch" aria-checked={f.allow_split} onClick={() => set("allow_split", !f.allow_split)} className="flex w-full items-center justify-between gap-3 rounded-xl border border-border bg-card p-3 text-left">
+        <span className="text-sm">{t("mytracks.allowSplit")}</span>
+        <span className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${f.allow_split ? "bg-accent" : "bg-input"}`}>
+          <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-background transition-transform ${f.allow_split ? "translate-x-[22px]" : "translate-x-0.5"}`} />
+        </span>
+      </button>
+      <button type="button" role="switch" aria-checked={f.whole_track_contact} onClick={() => set("whole_track_contact", !f.whole_track_contact)} className="flex w-full items-center justify-between gap-3 rounded-xl border border-border bg-card p-3 text-left">
+        <span className="text-sm">{t("mytracks.wholeTrackContact")}</span>
+        <span className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${f.whole_track_contact ? "bg-accent" : "bg-input"}`}>
+          <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-background transition-transform ${f.whole_track_contact ? "translate-x-[22px]" : "translate-x-0.5"}`} />
+        </span>
+      </button>
       <Field label={t("mytracks.status")}>
         <div className="flex gap-2">
           {(["draft", "live"] as const).map((s) => (

@@ -1,0 +1,1 @@
+ALTER TABLE public.venues ADD COLUMN allow_split boolean NOT NULL DEFAULT true, ADD COLUMN whole_track_contact boolean NOT NULL DEFAULT false;

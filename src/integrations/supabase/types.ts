@@ -1211,6 +1211,7 @@ export type Database = {
       }
       venues: {
         Row: {
+          allow_split: boolean
           booking_url: string | null
           city: string | null
           coming_soon: boolean
@@ -1234,9 +1235,11 @@ export type Database = {
           status: string
           track_info: string | null
           website: string | null
+          whole_track_contact: boolean
         }
         ComputedFields: never
         Insert: {
+          allow_split?: boolean
           booking_url?: string | null
           city?: string | null
           coming_soon?: boolean
@@ -1260,8 +1263,10 @@ export type Database = {
           status?: string
           track_info?: string | null
           website?: string | null
+          whole_track_contact?: boolean
         }
         Update: {
+          allow_split?: boolean
           booking_url?: string | null
           city?: string | null
           coming_soon?: boolean
@@ -1285,6 +1290,7 @@ export type Database = {
           status?: string
           track_info?: string | null
           website?: string | null
+          whole_track_contact?: boolean
         }
         Relationships: []
       }

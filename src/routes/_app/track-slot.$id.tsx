@@ -88,7 +88,7 @@ function SlotPage() {
   const [confirmCancel, setConfirmCancel] = useState(false);
 
   async function load() {
-    const { data } = await supabase.from("venue_slots").select("*, venues(id,name,slug,city,owner_id)").eq("id", id).maybeSingle();
+    const { data } = await supabase.from("venue_slots").select("*, venues(id,name,slug,city,owner_id,allow_split)").eq("id", id).maybeSingle();
     setS(data as any);
     if (!data) return;
     const [{ data: n }, { data: bk }, { data: cm }] = await Promise.all([
@@ -101,7 +101,14 @@ function SlotPage() {
     setCanManage(!!cm);
   }
   useEffect(() => { load(); }, [id, user]);
-  useEffect(() => { if (action && s) setMode(action); }, [action, !!s]);
+  const allowSplit = !!s && s.venues?.allow_split !== false;
+  const canSplit = allowSplit && !!s && s.max_cars > 1;
+  useEffect(() => {
+    if (!action || !s) return;
+    if (action === "split" && !canSplit) setMode("whole");
+    else if (action === "join" && !allowSplit) setMode(null);
+    else setMode(action);
+  }, [action, !!s]);
 
   if (s === undefined) return <main className="container-app py-10 text-muted-foreground">{t("common.loading")}</main>;
   if (!s) return <main className="container-app py-10 text-muted-foreground">{t("tracks.notFound")}</main>;
@@ -205,11 +212,11 @@ function SlotPage() {
           ))}
         </div>
       ) : s.status === "open" ? (
-        <div className="grid grid-cols-2 gap-2">
+        <div className={`grid gap-2 ${canSplit ? "grid-cols-2" : ""}`}>
           <button onClick={() => open("whole")} className="h-12 rounded-xl text-sm font-semibold" style={primary}>{t("slot.bookWhole")}</button>
-          <button onClick={() => open("split")} className="h-12 rounded-xl border border-border text-sm font-medium">{t("slot.split")}</button>
+          {canSplit && <button onClick={() => open("split")} className="h-12 rounded-xl border border-border text-sm font-medium">{t("slot.split")}</button>}
         </div>
-      ) : s.status === "split_open" && taken < s.max_cars ? (
+      ) : s.status === "split_open" && allowSplit && taken < s.max_cars ? (
         <button onClick={() => open("join")} className="w-full h-12 rounded-xl text-sm font-semibold" style={primary}>{t("slot.joinFor", { price: eur(pps) })}</button>
       ) : null}
 
