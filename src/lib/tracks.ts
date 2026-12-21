@@ -11,6 +11,39 @@ export const perSpot = (s: Pick<Slot, "per_spot_price" | "price_total" | "max_ca
   Math.ceil(Number(s.per_spot_price ?? Number(s.price_total) / Math.max(1, s.max_cars)) * 100) / 100;
 export const eur = (n: number) => `€${Number(n).toFixed(Number(n) % 1 ? 2 : 0)}`;
 
+export const PRICE_UNITS = [60, 30, 15, 10] as const;
+/** Minutes a venue's prices are shown per; anything unknown falls back to one hour. */
+export const priceUnit = (value: unknown) => {
+  const n = Number(value);
+  return (PRICE_UNITS as readonly number[]).includes(n) ? n : 60;
+};
+/** Price for one display unit, from the stored hourly price. */
+export const unitPrice = (pricePerHour: number, unitMinutes: number) =>
+  Math.round(((Number(pricePerHour) || 0) * priceUnit(unitMinutes)) / 60 * 100) / 100;
+/** Stored hourly price from a price entered for one display unit. */
+export const hourlyFromUnit = (price: number, unitMinutes: number) =>
+  Math.round(((Number(price) || 0) * 60) / priceUnit(unitMinutes) * 100) / 100;
+/** "€X/h" for hourly venues, "€X / 10 min" otherwise. */
+export function unitPriceLabel(t: (k: any, p?: any) => string, pricePerHour: number, unitMinutes: unknown, from = false) {
+  const n = priceUnit(unitMinutes);
+  const price = eur(unitPrice(pricePerHour, n));
+  if (n === 60) return t(from ? "tracks.fromPerHour" : "tracks.perHour", { price });
+  return t(from ? "tracks.fromPerMinutes" : "tracks.perMinutes", { price, n });
+}
+
+/** Loads every row of a query in pages, because one response is capped at 1000 rows. */
+export async function fetchAllRows<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown }>, size = 1000, maxPages = 10): Promise<T[]> {
+  const all: T[] = [];
+  for (let i = 0; i < maxPages; i++) {
+    const { data, error } = await page(i * size, i * size + size - 1);
+    const rows = (Array.isArray(data) ? data : []) as T[];
+    if (error) break;
+    all.push(...rows);
+    if (rows.length < size) break;
+  }
+  return all;
+}
+
 /** Normalizes a venue's external booking link; only HTTP(S) URLs are allowed. */
 export function externalBookingUrl(value: unknown): URL | null {
   if (typeof value !== "string" || !value.trim()) return null;

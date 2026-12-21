@@ -8,7 +8,7 @@ import { eventCover } from "@/lib/event-cover";
 import { SlotCalendar } from "@/components/SlotCalendar";
 import { SplitProgress } from "@/components/SplitProgress";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { daysLabel, eur, externalBookingUrl, hhmm, perSpot, type PriceRule, type Slot } from "@/lib/tracks";
+import { daysLabel, eur, externalBookingUrl, fetchAllRows, hhmm, perSpot, unitPriceLabel, type PriceRule, type Slot } from "@/lib/tracks";
 
 export const Route = createFileRoute("/_app/tracks_/$slug")({
   head: () => ({ meta: [
@@ -39,12 +39,11 @@ function VenuePage() {
       setV(data);
       if (!data) return;
       const today = new Date().toISOString().slice(0, 10);
-      const [{ data: r }, { data: s }] = await Promise.all([
+      const [{ data: r }, list] = await Promise.all([
         supabase.from("venue_price_rules").select("*").eq("venue_id", data.id).order("start_time"),
-        supabase.from("venue_slots").select("*").eq("venue_id", data.id).gte("date", today).neq("status", "cancelled").order("date").order("start_time"),
+        fetchAllRows<Slot>((from, to) => supabase.from("venue_slots").select("*").eq("venue_id", data.id).gte("date", today).neq("status", "cancelled").order("date").order("start_time").order("id").range(from, to)),
       ]);
       setRules((r as any) ?? []);
-      const list = (s as any as Slot[]) ?? [];
       setSlots(list);
       const first = list.find((x) => x.status === "open" || x.status === "split_open");
       if (first) setDay(first.date);
@@ -126,7 +125,7 @@ function VenuePage() {
           {rules.map((r, i) => (
             <p key={r.id ?? i} className="text-sm flex justify-between gap-2">
               <span>{daysLabel(r.days, lang)} {hhmm(r.start_time)}–{hhmm(r.end_time)}{r.label ? <span className="text-muted-foreground"> · {r.label}</span> : null}</span>
-              <span className="font-medium whitespace-nowrap">{t("tracks.perHour", { price: eur(r.price_per_hour) })}</span>
+              <span className="font-medium whitespace-nowrap">{unitPriceLabel(t, r.price_per_hour, v.price_unit_minutes)}</span>
             </p>
           ))}
         </section>

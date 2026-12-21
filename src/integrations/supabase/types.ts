@@ -1228,6 +1228,7 @@ export type Database = {
           owner_id: string | null
           phone: string | null
           price_note: string | null
+          price_unit_minutes: number
           requirements: string[]
           slug: string
           status: string
@@ -1253,6 +1254,7 @@ export type Database = {
           owner_id?: string | null
           phone?: string | null
           price_note?: string | null
+          price_unit_minutes?: number
           requirements?: string[]
           slug: string
           status?: string
@@ -1277,6 +1279,7 @@ export type Database = {
           owner_id?: string | null
           phone?: string | null
           price_note?: string | null
+          price_unit_minutes?: number
           requirements?: string[]
           slug?: string
           status?: string

@@ -31,10 +31,10 @@ function hasValidAccessCookie(request: Request) {
 }
 
 function isLovablePreviewHost(request: Request) {
-  const hostname = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "")
-    .split(":")[0]
-    ?.trim()
-    .toLowerCase();
+  let hostname = "";
+  try { hostname = new URL(request.url).hostname; } catch { hostname = ""; }
+  if (!hostname) hostname = (request.headers.get("host") ?? "").split(":")[0] ?? "";
+  hostname = hostname.trim().toLowerCase();
   if (!hostname) return false;
   return (
     (hostname.startsWith("id-preview--") && hostname.endsWith(".lovable.app")) ||

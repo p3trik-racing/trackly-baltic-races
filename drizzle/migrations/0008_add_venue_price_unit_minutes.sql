@@ -1,0 +1,1 @@
+ALTER TABLE public.venues ADD COLUMN price_unit_minutes integer NOT NULL DEFAULT 60;

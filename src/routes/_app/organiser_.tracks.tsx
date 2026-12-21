@@ -12,7 +12,7 @@ import { formatDate } from "@/lib/format";
 import { ImageCropModal } from "@/components/ImageCropModal";
 import { PlaceSearch } from "@/components/PlaceSearch";
 import { SlotCalendar } from "@/components/SlotCalendar";
-import { calcPrice, dayName, eur, externalBookingUrl, hhmm, payLabel, VENUE_REQS, type PriceRule, type Slot } from "@/lib/tracks";
+import { calcPrice, dayName, eur, externalBookingUrl, fetchAllRows, hhmm, hourlyFromUnit, PRICE_UNITS, priceUnit, unitPrice, payLabel, VENUE_REQS, type PriceRule, type Slot } from "@/lib/tracks";
 
 const LocationPickerMap = lazy(() => import("@/components/LocationPickerMap"));
 
@@ -115,6 +115,7 @@ function VenueEditor({ venue, onDone }: { venue: any; onDone: () => void }) {
     description: venue.description ?? "", track_info: venue.track_info ?? "", website: venue.website ?? "", phone: venue.phone ?? "",
     email: venue.email ?? "", requirements: (venue.requirements ?? []) as string[], status: venue.status ?? "draft",
     booking_url: venue.booking_url ?? "", price_note: venue.price_note ?? "", coming_soon: venue.coming_soon ?? false,
+    price_unit_minutes: priceUnit(venue.price_unit_minutes),
   });
   const [rules, setRules] = useState<PriceRule[]>([]);
   const [gallery, setGallery] = useState<string[]>((venue.gallery_urls ?? []) as string[]);
@@ -291,6 +292,11 @@ function VenueEditor({ venue, onDone }: { venue: any; onDone: () => void }) {
 
       <section className="space-y-2">
         <h2 className="text-base font-semibold">{t("tracks.prices")}</h2>
+        <Field label={t("mytracks.priceUnit")}>
+          <select className="input-field" value={f.price_unit_minutes} onChange={(e) => set("price_unit_minutes", priceUnit(e.target.value))}>
+            {PRICE_UNITS.map((n) => <option key={n} value={n}>{n === 60 ? t("mytracks.unitHour") : t("mytracks.unitMinutes", { n })}</option>)}
+          </select>
+        </Field>
         {rules.map((r, i) => (
           <div key={i} className="bg-card border border-border rounded-2xl p-3 space-y-2">
             <div className="flex flex-wrap gap-1">
@@ -303,7 +309,7 @@ function VenueEditor({ venue, onDone }: { venue: any; onDone: () => void }) {
             <div className="grid grid-cols-3 gap-2">
               <input className="input-field" type="time" aria-label={t("mytracks.from")} value={hhmm(r.start_time)} onChange={(e) => updRule(i, { start_time: e.target.value })} />
               <input className="input-field" type="time" aria-label={t("mytracks.to")} value={hhmm(r.end_time)} onChange={(e) => updRule(i, { end_time: e.target.value })} />
-              <input className="input-field" type="number" min={0} aria-label={t("mytracks.pricePerHour")} placeholder="€/h" value={r.price_per_hour} onChange={(e) => updRule(i, { price_per_hour: Number(e.target.value) })} />
+              <input className="input-field" type="number" min={0} step="any" aria-label={f.price_unit_minutes === 60 ? t("mytracks.pricePerHour") : `${t("tracks.prices")} (${t("tracks.perMinutes", { price: "€", n: f.price_unit_minutes })})`} placeholder={f.price_unit_minutes === 60 ? "€/h" : `€ / ${f.price_unit_minutes} min`} value={unitPrice(r.price_per_hour, f.price_unit_minutes)} onChange={(e) => updRule(i, { price_per_hour: hourlyFromUnit(Number(e.target.value), f.price_unit_minutes) })} />
             </div>
             <div className="flex gap-2">
               <input className="input-field" placeholder={t("mytracks.ruleLabel")} value={r.label ?? ""} onChange={(e) => updRule(i, { label: e.target.value })} />
@@ -342,11 +348,11 @@ function SlotsManager({ venue, onBack }: { venue: any; onBack: () => void }) {
 
   const load = async () => {
     const today = new Date().toISOString().slice(0, 10);
-    const [{ data: s }, { data: r }] = await Promise.all([
-      supabase.from("venue_slots").select("*").eq("venue_id", venue.id).gte("date", today).order("date").order("start_time"),
+    const [s, { data: r }] = await Promise.all([
+      fetchAllRows<Slot>((from, to) => supabase.from("venue_slots").select("*").eq("venue_id", venue.id).gte("date", today).order("date").order("start_time").order("id").range(from, to)),
       supabase.from("venue_price_rules").select("*").eq("venue_id", venue.id),
     ]);
-    setSlots((s as any) ?? []); setRules((r as any) ?? []);
+    setSlots(s); setRules((r as any) ?? []);
   };
   useEffect(() => { load(); }, [venue.id]);
 
