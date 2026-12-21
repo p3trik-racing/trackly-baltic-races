@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Globe, Mail, MapPin, Phone } from "lucide-react";
+import { ArrowLeft, ChevronDown, Globe, Mail, MapPin, Phone } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useLang, countryName } from "@/i18n";
 import { formatDate, ucFirst } from "@/lib/format";
@@ -32,6 +32,7 @@ function VenuePage() {
   const [taken, setTaken] = useState<Record<string, number>>({});
   const [day, setDay] = useState<string | null>(null);
   const [openSlot, setOpenSlot] = useState<string | null>(null);
+  const [openHour, setOpenHour] = useState<string | null>(null);
   const [galleryImage, setGalleryImage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -68,7 +69,13 @@ function VenuePage() {
   const bookable = (s: Slot) => s.status === "open" || (s.status === "split_open" && allowSplit);
   const phone = typeof v.phone === "string" ? v.phone.replace(/\s+/g, "") : "";
   const wholeHref = v.whole_track_contact ? (phone ? `tel:${phone}` : v.email ? `mailto:${v.email}` : null) : null;
-  const picked = daySlots.find((s) => s.id === openSlot && bookable(s));
+  const byHour: [string, Slot[]][] = [];
+  for (const s of daySlots) {
+    const h = hhmm(s.start_time).slice(0, 2);
+    const group = byHour.find(([x]) => x === h);
+    if (group) group[1].push(s); else byHour.push([h, [s]]);
+  }
+  const flat = byHour.every(([, list]) => list.length <= 1);
 
   return (
     <main className="container-app py-6 space-y-5">
@@ -146,24 +153,45 @@ function VenuePage() {
               <p className="text-xs text-muted-foreground">{t("tracks.wholeTrackHint")}</p>
             </div>
           )}
-          <SlotCalendar slots={slots} selected={day} onSelect={(d) => { setDay(d); setOpenSlot(null); }} />
+          <SlotCalendar slots={slots} selected={day} onSelect={(d) => { setDay(d); setOpenSlot(null); setOpenHour(null); }} />
           {day && (
             <div className="space-y-2">
               <p className="text-sm font-medium">{ucFirst(formatDate(day, lang, "weekday"))}</p>
               {daySlots.length === 0 ? <p className="text-sm text-muted-foreground">{t("tracks.noSlotsDay")}</p> : (
-                <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
-                  {daySlots.map((s) => {
-                    const on = picked?.id === s.id;
+                <div className="space-y-2">
+                  {byHour.map(([h, list]) => {
+                    const free = list.filter(bookable).length;
+                    const isOpen = openHour === h && free > 0;
+                    const sel = !isOpen ? undefined : flat ? list[0] : list.find((x) => x.id === openSlot && bookable(x));
                     return (
-                      <button key={s.id} type="button" disabled={!bookable(s)} aria-pressed={on} onClick={() => setOpenSlot(on ? null : s.id)}
-                        className={`h-10 rounded-xl border text-sm font-medium disabled:opacity-40 ${on ? "border-accent bg-accent text-accent-foreground" : "border-border bg-card"}`}>
-                        {hhmm(s.start_time)}
-                      </button>
+                      <div key={h} className="space-y-2">
+                        <button type="button" disabled={!free} aria-expanded={isOpen} onClick={() => { setOpenHour(isOpen ? null : h); setOpenSlot(null); }}
+                          className="flex h-12 w-full items-center justify-between rounded-xl border border-border bg-card px-4 text-left disabled:opacity-40">
+                          <span className="font-medium">{h}:00</span>
+                          <span className="flex items-center gap-2 text-sm text-muted-foreground">
+                            {free}
+                            <ChevronDown size={16} aria-hidden className={`transition-transform ${isOpen ? "rotate-180" : ""}`} />
+                          </span>
+                        </button>
+                        {isOpen && !flat && (
+                          <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
+                            {list.map((x) => {
+                              const on = sel?.id === x.id;
+                              return (
+                                <button key={x.id} type="button" disabled={!bookable(x)} aria-pressed={on} onClick={() => setOpenSlot(on ? null : x.id)}
+                                  className={`h-10 rounded-xl border text-sm font-medium disabled:opacity-40 ${on ? "border-accent bg-accent text-accent-foreground" : "border-border bg-card"}`}>
+                                  {hhmm(x.start_time)}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                        {sel && <SlotPanel s={sel} taken={taken[sel.id] ?? 0} allowSplit={allowSplit} onOpen={(a) => go(sel.id, a)} />}
+                      </div>
                     );
                   })}
                 </div>
               )}
-              {picked && <SlotPanel s={picked} taken={taken[picked.id] ?? 0} allowSplit={allowSplit} onOpen={(a) => go(picked.id, a)} />}
             </div>
           )}
         </section>
