@@ -71,6 +71,13 @@
       "when": 1797866995277,
       "tag": "0009_add_venue_split_and_whole_track_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798038757175,
+      "tag": "0010_block_profile_edits_for_blocked_users",
+      "breakpoints": true
     }
   ]
 }

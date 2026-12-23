@@ -73,10 +73,13 @@ export async function unlockWithCode(code: string) {
 export async function grantPreviewAccess(accessToken: string) {
   if (!SITE_LOCKED) return { ok: true as const };
   const request = getRequest();
-  if (!isLovablePreviewHost(request) && !hasValidAccessCookie(request)) return { ok: false as const };
-  const { userFromToken } = await import("./app-email.server");
+  const hasCookie = hasValidAccessCookie(request);
+  if (!hasCookie && !isLovablePreviewHost(request)) return { ok: false as const };
+  const { userFromToken, isAdmin } = await import("./app-email.server");
   const user = await userFromToken(accessToken);
   if (!user) return { ok: false as const };
+  // Without the access cookie (editor preview), only admins are granted access.
+  if (!hasCookie && !(await isAdmin(user.id))) return { ok: false as const };
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   await supabaseAdmin.from("profiles").update({ preview_access: true } as never).eq("id", user.id);
   return { ok: true as const };
