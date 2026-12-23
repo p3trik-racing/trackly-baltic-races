@@ -556,6 +556,7 @@ export const ru: Partial<Record<keyof typeof en, string>> = {
   "organiser.bookings.csv.checkedInAt": "Время чек-ина",
   "organiser.bookings.csv.noShow": "Не приехал",
   "organiser.post.noResults": "Ничего не найдено",
+  "mytracks.locationPasteHint": "Подсказка: для точной метки вставь ссылку Google Maps или координаты либо нажми на карту.",
   "organiser.post.pinHelp": "Перетащи метку или нажми на карту, чтобы уточнить место.",
   "organiser.post.pinRequired": "Перед публикацией отметь событие на карте.",
   "booking.depositPaid": "Депозит оплачен: €{amount}",

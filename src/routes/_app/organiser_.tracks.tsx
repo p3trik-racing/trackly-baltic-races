@@ -267,6 +267,7 @@ function VenueEditor({ venue, onDone }: { venue: any; onDone: () => void }) {
         <label className="text-xs text-muted-foreground">{t("organiser.post.mapLocation")}</label>
         <PlaceSearch initial={f.location_name} onText={(v) => set("location_name", v)}
           onPick={(p) => setF((x) => ({ ...x, location_name: p.label, city: p.city || x.city, country: p.country ?? x.country, location_lat: p.lat, location_lng: p.lng }))} />
+        <p className="text-xs text-muted-foreground">{t("mytracks.locationPasteHint")}</p>
         <ClientOnly fallback={<div className="h-56 rounded-xl border border-border" />}>
           <Suspense fallback={<div className="h-56 rounded-xl border border-border" />}>
             <LocationPickerMap lat={f.location_lat} lng={f.location_lng} onChange={(lat, lng) => setF((x) => ({ ...x, location_lat: lat, location_lng: lng }))} />

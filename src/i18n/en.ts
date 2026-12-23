@@ -606,6 +606,7 @@ export const en = {
   "organiser.bookings.csv.checkedInAt": "Checked in at",
   "organiser.bookings.csv.noShow": "No-show",
   "organiser.post.noResults": "No places found",
+  "mytracks.locationPasteHint": "Tip: paste a Google Maps link or coordinates for an exact pin, or tap the map.",
   "organiser.post.pinHelp": "Drag the pin or tap the map to fine-tune the location.",
   "organiser.post.pinRequired": "Place the event on the map before publishing.",
   "booking.depositPaid": "Deposit paid: €{amount}",

@@ -556,6 +556,7 @@ export const lv: Partial<Record<keyof typeof en, string>> = {
   "organiser.bookings.csv.checkedInAt": "Ieradās (laiks)",
   "organiser.bookings.csv.noShow": "Neieradās",
   "organiser.post.noResults": "Nekas nav atrasts",
+  "mytracks.locationPasteHint": "Padoms: precīzai atzīmei ielīmē Google Maps saiti vai koordinātas, vai pieskaries kartei.",
   "organiser.post.pinHelp": "Velc atzīmi vai pieskaries kartei, lai precizētu vietu.",
   "organiser.post.pinRequired": "Pirms publicēšanas atzīmē pasākumu kartē.",
   "booking.depositPaid": "Samaksātais depozīts: €{amount}",
