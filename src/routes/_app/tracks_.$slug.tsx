@@ -29,6 +29,7 @@ function VenuePage() {
   const [v, setV] = useState<any | null | undefined>(undefined);
   const [rules, setRules] = useState<PriceRule[]>([]);
   const [slots, setSlots] = useState<Slot[]>([]);
+  const [slotsLoaded, setSlotsLoaded] = useState(false);
   const [taken, setTaken] = useState<Record<string, number>>({});
   const [day, setDay] = useState<string | null>(null);
   const [openSlot, setOpenSlot] = useState<string | null>(null);
@@ -36,6 +37,7 @@ function VenuePage() {
   const [galleryImage, setGalleryImage] = useState<string | null>(null);
 
   useEffect(() => {
+    setSlotsLoaded(false);
     (async () => {
       const { data } = await supabase.from("venues").select("*").eq("slug", slug).maybeSingle();
       setV(data);
@@ -47,6 +49,7 @@ function VenuePage() {
       ]);
       setRules((r as any) ?? []);
       setSlots(list);
+      setSlotsLoaded(true);
       const first = list.find((x) => x.status === "open" || x.status === "split_open");
       if (first) setDay(first.date);
       const splits = list.filter((x) => x.status === "split_open");
@@ -144,7 +147,7 @@ function VenuePage() {
         </section>
       )}
 
-      {!hideAvailability && (
+      {!hideAvailability && slotsLoaded && slots.length > 0 && (
         <section className="space-y-3">
           <h2 className="text-base font-semibold">{t("tracks.availability")}</h2>
           {wholeHref && (

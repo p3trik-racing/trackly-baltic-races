@@ -442,38 +442,65 @@ function SlotsManager({ venue, onBack }: { venue: any; onBack: () => void }) {
     }
   }
 
+  async function cancelUnbookedSlots(ids: string[]) {
+    const booked = new Set<string>();
+    for (let i = 0; i < ids.length; i += 100) {
+      const chunk = ids.slice(i, i + 100);
+      let failed: string | null = null;
+      const rows = await fetchAllRows<{ slot_id: string }>(async (from, to) => {
+        const r = await supabase.from("slot_bookings").select("slot_id").in("slot_id", chunk).neq("status", "cancelled").order("id").range(from, to);
+        if (r.error) failed = r.error.message;
+        return r;
+      });
+      if (failed) return { closed: 0, kept: 0, error: failed };
+      rows.forEach((r) => booked.add(r.slot_id));
+    }
+    const free = ids.filter((id) => !booked.has(id));
+    let closed = 0;
+    for (let i = 0; i < free.length; i += 100) {
+      const { data, error } = await supabase.from("venue_slots").update({ status: "cancelled" }).in("id", free.slice(i, i + 100)).eq("status", "open").select("id");
+      if (error) return { closed, kept: booked.size, error: error.message };
+      closed += data?.length ?? 0;
+    }
+    return { closed, kept: booked.size, error: null };
+  }
+
   async function closeDay() {
     if (!day || closing) return;
     const ids = slots.filter((s) => s.date === day && s.status === "open").map((s) => s.id);
     if (!ids.length || !confirm(t("mytracks.closeDayPrompt", { date: formatDate(day, lang, "weekday") }))) return;
     setClosing(true);
     try {
-      const booked = new Set<string>();
-      for (let i = 0; i < ids.length; i += 100) {
-        const chunk = ids.slice(i, i + 100);
-        let failed: string | null = null;
-        const rows = await fetchAllRows<{ slot_id: string }>(async (from, to) => {
-          const r = await supabase.from("slot_bookings").select("slot_id").in("slot_id", chunk).neq("status", "cancelled").order("id").range(from, to);
-          if (r.error) failed = r.error.message;
-          return r;
-        });
-        if (failed) return toast.error(failed);
-        rows.forEach((r) => booked.add(r.slot_id));
-      }
-      const free = ids.filter((id) => !booked.has(id));
-      let closed = 0;
-      for (let i = 0; i < free.length; i += 100) {
-        const { data, error } = await supabase.from("venue_slots").update({ status: "cancelled" }).in("id", free.slice(i, i + 100)).eq("status", "open").select("id");
-        if (error) { toast.error(error.message); break; }
-        closed += data?.length ?? 0;
-      }
-      toast.success(t("mytracks.closeDayDone", { closed, kept: booked.size }));
+      const result = await cancelUnbookedSlots(ids);
+      if (result.error) toast.error(result.error);
+      else toast.success(t("mytracks.closeDayDone", { closed: result.closed, kept: result.kept }));
+      await load();
+    } finally { setClosing(false); }
+  }
+
+  async function removeAll() {
+    if (closing || !slots.some((s) => s.status === "open")) return;
+    if (!confirm(t("mytracks.removeAllPrompt"))) return;
+    setClosing(true);
+    try {
+      const today = new Date().toISOString().slice(0, 10);
+      let failed: string | null = null;
+      const rows = await fetchAllRows<{ id: string }>(async (from, to) => {
+        const r = await supabase.from("venue_slots").select("id").eq("venue_id", venue.id).eq("status", "open").gte("date", today).order("date").order("start_time").order("id").range(from, to);
+        if (r.error) failed = r.error.message;
+        return r;
+      });
+      if (failed) return toast.error(failed);
+      const result = await cancelUnbookedSlots(rows.map((s) => s.id));
+      if (result.error) toast.error(result.error);
+      else toast.success(t("mytracks.removeAllDone", { closed: result.closed, kept: result.kept }));
       await load();
     } finally { setClosing(false); }
   }
 
   const list = day ? slots.filter((s) => s.date === day) : slots.slice(0, 30);
   const dayHasOpen = !!day && list.some((s) => s.status === "open");
+  const hasOpen = slots.some((s) => s.status === "open");
   return (
     <main className="container-app py-6 space-y-4">
       <button onClick={onBack} className="inline-flex items-center gap-2 text-muted-foreground"><ArrowLeft size={18} /> {t("common.back")}</button>
@@ -481,6 +508,7 @@ function SlotsManager({ venue, onBack }: { venue: any; onBack: () => void }) {
       <div className="flex flex-wrap gap-2">
         <button onClick={() => { setEditSlot(null); setBulk(false); setAdding(true); }} className="inline-flex items-center gap-1 px-3 h-10 rounded-xl text-sm font-medium" style={primary}><Plus size={16} /> {t("mytracks.addSlots")}</button>
         <button onClick={() => { setEditSlot(null); setAdding(false); setBulk(true); }} className="inline-flex items-center px-3 h-10 rounded-xl border border-border text-sm font-medium">{t("mytracks.bulkOpen")}</button>
+        {hasOpen && <button type="button" onClick={removeAll} disabled={closing} className="inline-flex items-center px-3 h-10 rounded-xl border border-border text-sm font-medium text-destructive disabled:opacity-60">{t("mytracks.removeAll")}</button>}
       </div>
       {bulk && <BulkSlotForm venueId={venue.id} rules={rules} defaultDate={day} onDone={(changed) => { setBulk(false); if (changed) load(); }} />}
       {!bulk && (adding || editSlot) && <SlotForm venueId={venue.id} rules={rules} slot={editSlot} defaultDate={day} onDone={() => { setAdding(false); setEditSlot(null); load(); }} />}
